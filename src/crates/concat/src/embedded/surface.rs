@@ -207,7 +207,8 @@ struct Target {
 }
 
 impl Target {
-    fn new(device: &wgpu::Device, size: PhysicalSize) -> Self {
+    fn new(gpu: &Gpu, size: PhysicalSize) -> Self {
+        let device = &gpu.device;
         let stride = (size.width * 4).next_multiple_of(wgpu::COPY_BYTES_PER_ROW_ALIGNMENT);
         let texture = device.create_texture(&wgpu::TextureDescriptor {
             label: Some("editor"),
@@ -226,9 +227,26 @@ impl Target {
             },
             usage: wgpu::TextureUsages::RENDER_ATTACHMENT
                 | wgpu::TextureUsages::COPY_SRC
+                | wgpu::TextureUsages::COPY_DST
                 | wgpu::TextureUsages::TEXTURE_BINDING,
             view_formats: &[],
         });
+        // 在 Skia 接管前由 wgpu 初始化纹理，首次回读时保留已绘制的内容
+        let mut encoder = device.create_command_encoder(&Default::default());
+        drop(encoder.begin_render_pass(&wgpu::RenderPassDescriptor {
+            label: Some("editor texture initialization"),
+            color_attachments: &[Some(wgpu::RenderPassColorAttachment {
+                view: &texture.create_view(&Default::default()),
+                depth_slice: None,
+                resolve_target: None,
+                ops: wgpu::Operations {
+                    load: wgpu::LoadOp::Clear(wgpu::Color::TRANSPARENT),
+                    store: wgpu::StoreOp::Store,
+                },
+            })],
+            ..Default::default()
+        }));
+        gpu.queue.submit([encoder.finish()]);
         let buffer = device.create_buffer(&wgpu::BufferDescriptor {
             label: Some("editor readback"),
             size: u64::from(stride) * u64::from(size.height),
@@ -284,7 +302,7 @@ impl GpuCanvas {
         {
             *slot = None;
         }
-        let target = slot.get_or_insert_with(|| Target::new(device, size));
+        let target = slot.get_or_insert_with(|| Target::new(&self.gpu, size));
         target.dirty |= dirty;
         let mut frame = None;
         if let Some(rx) = &target.pending {

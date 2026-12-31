@@ -39,6 +39,10 @@ pub enum Action {
     MoveWindow,
     /// 切换宿主窗口最大化状态
     ZoomWindow,
+    /// 最小化宿主窗口
+    MinimizeWindow,
+    /// 向宿主请求关闭窗口
+    CloseWindow,
 }
 
 thread_local! {
@@ -78,6 +82,17 @@ pub struct Frame {
     pub bytes: Vec<u8>,
 }
 
+/// 由客户端绘制窗口按钮时，按窗口管理器的能力显示
+#[derive(Clone, Copy)]
+pub struct WindowButtons {
+    /// 窗口管理器支持最小化
+    pub minimize: bool,
+    /// 窗口管理器支持最大化
+    pub maximize: bool,
+    /// 当前窗口已最大化，按钮用于还原
+    pub maximized: bool,
+}
+
 /// 一个应用复用一个实例，在同一界面中切换工程
 pub struct Editor {
     app: App,
@@ -104,6 +119,8 @@ impl Editor {
         app.on_host_publish(|| REQUEST.set(Some(Action::Publish)));
         app.on_titlebar_begin_drag(|| REQUEST.set(Some(Action::MoveWindow)));
         app.on_titlebar_toggle_maximize(|| REQUEST.set(Some(Action::ZoomWindow)));
+        app.on_titlebar_minimize(|| REQUEST.set(Some(Action::MinimizeWindow)));
+        app.on_titlebar_close(|| REQUEST.set(Some(Action::CloseWindow)));
         app.show().map_err(|e| e.to_string())?;
         Ok(Self {
             app,
@@ -172,6 +189,16 @@ impl Editor {
     pub fn set_bar(&self, bar: HostBar) {
         if self.app.get_host_bar() != bar {
             self.app.set_host_bar(bar);
+        }
+    }
+
+    /// 使用系统标题栏时，由系统提供窗口按钮
+    pub fn set_window_buttons(&self, buttons: Option<WindowButtons>) {
+        self.app.set_own_window_buttons(buttons.is_some());
+        if let Some(buttons) = buttons {
+            self.app.set_window_minimize_enabled(buttons.minimize);
+            self.app.set_window_maximize_enabled(buttons.maximize);
+            self.app.set_window_maximized(buttons.maximized);
         }
     }
 

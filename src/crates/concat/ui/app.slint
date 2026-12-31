@@ -364,7 +364,7 @@ export component App inherits Window {
     /// them, and an export left a window that could not be minimised,
     /// moved or closed until it was done (#751). Over it on a Mac, whose
     /// traffic lights are the window's and float over any sheet.
-    property <length> sheets-top: root.own-window-buttons ? 32px : 0px;
+    property <length> sheets-top: root.own-window-buttons ? (root.embedded ? 44px : 32px) : 0px;
     /// A sheet is up. The strip keeps the window's buttons and its drag
     /// then, and nothing that acts on what the sheet covers.
     property <bool> sheet-up: root.start.composing || root.export.open || root.settings.open
@@ -392,6 +392,8 @@ export component App inherits Window {
     /// Draw minimise / maximise / close on the strip. False on macOS, where
     /// the traffic lights are the window's own.
     in property <bool> own-window-buttons;
+    in property <bool> window-minimize-enabled: true;
+    in property <bool> window-maximize-enabled: true;
     /// Read back from the platform on every resize, so the strip can show
     /// restore rather than maximise - whichever route maximised it.
     in-out property <bool> window-maximized;
@@ -811,6 +813,8 @@ export component App inherits Window {
                 }
 
                 own-buttons: root.own-window-buttons;
+                minimize-enabled: root.window-minimize-enabled;
+                maximize-enabled: root.window-maximize-enabled;
                 covered: root.sheets-top > 0 && root.sheet-up;
                 // A close goes the way every close does: the project is
                 // saved and a running export is cancelled. One click on the

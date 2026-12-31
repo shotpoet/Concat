@@ -147,6 +147,8 @@ export component TitleBar inherits Rectangle {
     /// Draw the window buttons at the right: true wherever the platform's
     /// decorations were taken off, which is everywhere but macOS.
     in property <bool> own-buttons;
+    in property <bool> minimize-enabled: true;
+    in property <bool> maximize-enabled: true;
     /// A sheet is up, over everything under the strip. The strip keeps its
     /// window buttons and its drag, which are the window's, and shows
     /// nothing that acts on what the sheet covers: the menus, the panel
@@ -222,7 +224,9 @@ export component TitleBar inherits Rectangle {
         }
         double-clicked => {
             root.drag-armed = false;
-            root.toggle-maximize();
+            if root.maximize-enabled {
+                root.toggle-maximize();
+            }
         }
     }
 
@@ -237,7 +241,7 @@ export component TitleBar inherits Rectangle {
         padding-right: root.own-buttons ? 0px : 8px;
         spacing: 2px;
 
-        if root.embedded: VerticalLayout {
+        if root.embedded && !root.covered: VerticalLayout {
             alignment: center;
             padding-right: 6px;
             Rectangle {
@@ -317,11 +321,11 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        if root.embedded: MenuLabel {
+        if root.embedded && !root.covered: MenuLabel {
             label: root.host.projects;
             clicked => { root.show-projects(); }
         }
-        if root.embedded: MenuLabel {
+        if root.embedded && !root.covered: MenuLabel {
             label: root.host.media;
             clicked => { root.show-media(); }
         }
@@ -436,7 +440,7 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        if root.embedded: VerticalLayout {
+        if root.embedded && !root.covered: VerticalLayout {
             alignment: center;
             padding-left: 6px;
             padding-right: 6px;
@@ -467,11 +471,11 @@ export component TitleBar inherits Rectangle {
         if root.own-buttons: Rectangle { width: 6px; }
         if root.own-buttons: HorizontalLayout {
             spacing: 0px;
-            WindowButton {
+            if root.minimize-enabled: WindowButton {
                 glyph: Glyph.minus;
                 clicked => { root.minimize(); }
             }
-            WindowButton {
+            if root.maximize-enabled: WindowButton {
                 glyph: root.maximized ? Glyph.copy : Glyph.maximize;
                 clicked => { root.toggle-maximize(); }
             }
@@ -507,7 +511,7 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        VerticalLayout {
+        if !root.embedded || middle.width > 240px: VerticalLayout {
             alignment: center;
             Text {
                 text: root.status;

@@ -157,7 +157,7 @@ component CaptionStyleTile inherits Rectangle {
 /// at a readable size.
 export component CaptionStyleGrid inherits Rectangle {
     property <length> gap: 10px;
-    property <int> columns: Math.max(2, Math.floor((self.width + self.gap) / (104px + self.gap)));
+    property <int> columns: Math.max(1, Math.floor((self.width + self.gap) / (100px + self.gap)));
     property <length> tile-w: (self.width - (self.columns - 1) * self.gap) / self.columns;
     property <length> tile-h: self.tile-w * 9 / 16 + 24px;
     property <int> rows: Math.ceil(CaptionStyles.cards.length / self.columns);
@@ -633,13 +633,14 @@ export component CaptionsForm inherits VerticalLayout {
             CaptionStyleGrid {}
         }
 
-        // How the words heard are cut into captions, a dropdown on its
-        // title; a script is cut by its sentences.
+        // 音频字幕可选择分行方式，脚本按句切分
         if !root.data.running && root.from-voice: DialogSection {
             title: I18n.t("captions.wordsOnScreen");
-            choices: [I18n.t("captions.asTheStyle"), I18n.t("captions.splitShort"), I18n.t("captions.splitTwoLines"), I18n.t("captions.splitOneWord")];
-            choice: root.data.split;
-            chose(index) => { root.split-changed(index); }
+            Select {
+                options: [I18n.t("captions.asTheStyle"), I18n.t("captions.splitShort"), I18n.t("captions.splitTwoLines"), I18n.t("captions.splitOneWord")];
+                current: root.data.split;
+                changed(index) => { root.split-changed(index); }
+            }
         }
 
         if root.with-list && !root.data.running && CaptionList.rows.length > 0: CaptionListSection {}
@@ -748,14 +749,13 @@ export component CaptionsForm inherits VerticalLayout {
             // look above, timed as the file says; or a lane of titles
             // written out: the selected title's lane, or with none
             // selected the lane with the most titles, the captions'.
-            if !root.data.running: HorizontalLayout {
+            if !root.data.running: FlexboxLayout {
                 spacing: 8px;
                 for way[index] in [
                     { glyph: Glyph.import, words: I18n.t("captions.importSrt") },
                     { glyph: Glyph.export, words: I18n.t("captions.exportSrt") },
                 ]: Button {
                     horizontal-stretch: 1;
-                    block: true;
                     ghost: true;
                     glyph: way.glyph;
                     label: way.words;

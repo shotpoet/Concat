@@ -314,6 +314,16 @@ impl Studio {
                         .map(earlier_notice)
                         .or_else(|| unread_notice(session.notes()))
                 });
+                if unread.is_none()
+                    && self.session.as_ref().is_some_and(|session| {
+                        session
+                            .notes()
+                            .iter()
+                            .any(concat_doc::save::is_restored_save)
+                    })
+                {
+                    self.notify(&t("studio.restoredSave"), false);
+                }
 
                 // Files that are gone are asked after.
                 if self.session.is_some() {
@@ -816,13 +826,19 @@ fn choose_template_slots(
     });
 }
 
+fn unread_notes(notes: &[concat_doc::file::Note]) -> impl Iterator<Item = &concat_doc::file::Note> {
+    notes
+        .iter()
+        .filter(|note| !concat_doc::save::is_restored_save(note))
+}
+
 /// What the person is told when part of the project opened cannot be shown,
 /// or None when all of it can.
 /// The open's notes are the document's own words - what it set aside or
 /// put right, and where - said in full in the notice, each once.
 pub(super) fn unread_notice(notes: &[concat_doc::file::Note]) -> Option<String> {
     let mut said: Vec<String> = Vec::new();
-    for note in notes {
+    for note in unread_notes(notes) {
         let line = note.to_string();
         if !said.contains(&line) {
             said.push(line);
@@ -846,7 +862,7 @@ pub(super) fn earlier_notice(notes: &[concat_doc::file::Note]) -> String {
 /// The Details panel's short count of what the project holds and cannot
 /// show, or empty when it shows everything.
 pub(super) fn unread_count(notes: &[concat_doc::file::Note]) -> String {
-    match notes.len() {
+    match unread_notes(notes).count() {
         0 => String::new(),
         1 => t("configPane.notShownPartOne"),
         n => tf("configPane.notShownPartsMany", &[&n.to_string()]),

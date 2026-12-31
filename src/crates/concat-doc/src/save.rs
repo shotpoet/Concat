@@ -223,6 +223,14 @@ impl fmt::Display for OpenError {
 
 impl std::error::Error for OpenError {}
 
+const RESTORED_SAVE: &str =
+    "the last save had been left waiting beside the project; it is now the project's file";
+
+/// 待恢复存档已成功写入工程文件
+pub fn is_restored_save(note: &Note) -> bool {
+    note.place.is_empty() && note.what == RESTORED_SAVE
+}
+
 /// Opens the project at `path`.
 ///
 /// A save left waiting beside it ([`SaveError::Held`]) is the newer, and
@@ -242,9 +250,7 @@ pub fn open_on(disk: &mut dyn Disk, path: &Path) -> Result<Opened, OpenError> {
         match disk.read(&waiting).map(|bytes| file::read(&bytes)) {
             Ok(Ok(mut opened)) => {
                 let what = match adopt_on(disk, path) {
-                    Ok(_) => "the last save had been left waiting beside the project; it is \
-                              now the project's file"
-                        .to_owned(),
+                    Ok(_) => RESTORED_SAVE.to_owned(),
                     Err(error) => format!(
                         "the last save is waiting beside the project and is opened from \
                          there; it could not be put in place ({error})"

@@ -1134,6 +1134,7 @@
   "studio.redo": "重做",
   "studio.removeBackground": "移除背景：{0}",
   "studio.removeBackgroundSkipped": "Concat 在移除背景時關閉了，因此略過該片段的去背，專案照常開啟。將去背關閉再重新開啟即可重試。",
+  "studio.restoredSave": "已復原上次儲存的版本",
   "studio.retiredEffects": "此專案使用了本版本已不再提供的效果：{0}。它們仍保留在片段中，標示為未安裝。",
   "studio.reverse": "倒轉：{0}",
   "studio.reverseAlreadyWorkOne": "倒轉處理已在進行；一次一個片段",

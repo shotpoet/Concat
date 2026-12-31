@@ -1134,6 +1134,7 @@
   "studio.redo": "やり直す",
   "studio.removeBackground": "背景を削除: {0}",
   "studio.removeBackgroundSkipped": "背景の削除中に Concat が終了したため、そのクリップの切り抜きをスキップしてプロジェクトを開きます。やり直すには、切り抜きをオフにしてからもう一度オンにしてください。",
+  "studio.restoredSave": "前回保存したプロジェクトを復元しました",
   "studio.retiredEffects": "このプロジェクトは、このバージョンにはもうないエフェクトを使っています : {0}。クリップには残り、未インストールと表示されます。",
   "studio.reverse": "逆再生 : {0}",
   "studio.reverseAlreadyWorkOne": "逆再生の処理中です。一度に 1クリップまで",

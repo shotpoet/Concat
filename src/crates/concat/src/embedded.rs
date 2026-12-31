@@ -236,6 +236,7 @@ impl Editor {
     pub fn close(&self) -> Result<(), String> {
         self.app.invoke_blur();
         let mut studio = self.shell.studio.borrow_mut();
+        studio.end_typing();
         studio.save_layout(self.app.window());
         studio.close_project()?;
         studio.preview_full = false;
@@ -290,7 +291,13 @@ impl Editor {
 
     /// 转发以编辑区域为原点的窗口事件
     pub fn dispatch(&self, event: Event) {
-        if matches!(event, Event::PointerPressed { .. }) {
+        if let Event::PointerPressed { position, .. } = &event
+            && super::platform::press_misses_focused_input(
+                self.app.window(),
+                position.x,
+                position.y,
+            )
+        {
             self.app.invoke_blur();
         }
         self.app.window().dispatch_event(event);

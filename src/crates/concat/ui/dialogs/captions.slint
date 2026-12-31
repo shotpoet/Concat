@@ -222,6 +222,8 @@ export global CaptionList {
     callback nudge(seconds: float);
     /// The word at the caret marked as a keyword, or not.
     callback keyword(row: int, caret: int);
+    /// The selected caption's style given to every caption on its track.
+    callback style-all();
 }
 
 /// One row: where the caption starts, and its words to edit.
@@ -315,7 +317,8 @@ export component CaptionListSection inherits DialogSection {
         }
     }
 
-    HorizontalLayout {
+    FlexboxLayout {
+        horizontal-stretch: 1;
         spacing: 6px;
         alignment: start;
         Button {
@@ -328,7 +331,6 @@ export component CaptionListSection inherits DialogSection {
             ghost: !CaptionList.whole-word;
             clicked => { CaptionList.whole-word = !CaptionList.whole-word; }
         }
-        Rectangle { horizontal-stretch: 1; }
         Button {
             label: I18n.t("captions.replaceAll");
             glyph: Glyph.search;
@@ -362,7 +364,8 @@ export component CaptionListSection inherits DialogSection {
         }
     }
 
-    HorizontalLayout {
+    FlexboxLayout {
+        horizontal-stretch: 1;
         spacing: 6px;
         alignment: start;
         Button {
@@ -386,7 +389,8 @@ export component CaptionListSection inherits DialogSection {
         }
     }
 
-    HorizontalLayout {
+    FlexboxLayout {
+        horizontal-stretch: 1;
         spacing: 6px;
         alignment: start;
         Button {
@@ -401,7 +405,6 @@ export component CaptionListSection inherits DialogSection {
             ghost: true;
             clicked => { CaptionList.nudge(0.1); }
         }
-        Rectangle { horizontal-stretch: 1; }
         Button {
             label: I18n.t("common.delete");
             glyph: Glyph.trash;

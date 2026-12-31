@@ -306,7 +306,7 @@ impl DropHandler {
 /// for the keyboard's sake - and when the press is on the input itself,
 /// give or take a few pixels of its padding, which is where a caret is
 /// placed rather than where a field is left.
-fn press_misses_focused_input(window: &slint::Window, x: f32, y: f32) -> bool {
+pub(super) fn press_misses_focused_input(window: &slint::Window, x: f32, y: f32) -> bool {
     use slint::private_unstable_api::re_exports::{TextInput, WindowInner};
 
     let focused = WindowInner::from_pub(window).focus_item.borrow().upgrade();
@@ -1022,8 +1022,11 @@ pub fn pick_files(title: &str, filter: Option<(&str, &[&str])>) -> Option<Vec<Pa
     dialog.pick_files()
 }
 
-/// Shows a written file in the platform's file manager.
+/// Shows a written file in the platform's file manager, which is another
+/// program and may know the file by another path; see
+/// [`concat_host::dirs::seen_from_outside`].
 pub fn reveal(path: &str) -> Result<(), String> {
+    let path = concat_host::dirs::seen_from_outside(std::path::Path::new(path));
     opener::reveal(path).map_err(|error| error.to_string())
 }
 

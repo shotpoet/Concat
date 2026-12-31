@@ -91,16 +91,12 @@ component RailItem inherits Rectangle {
 
     callback clicked();
 
-    border-radius: Theme.r-sm;
-    // The current page is lifted by value and not by the accent, which is
-    // for what acts.
-    background: root.current ? Theme.field
-        : touch.has-hover ? Theme.raised : Colors.transparent;
+    border-radius: Theme.host.active ? Theme.r-lg - 4px : Theme.r-sm;
+    background: root.current ? (Theme.host.active ? Theme.accent-soft : Theme.field)
+        : touch.has-hover ? Theme.field : Colors.transparent;
 
     animate background { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
-    // The mark and the name share one tint, so an item lights up as one
-    // thing under the pointer.
     property <brush> tint: (root.current || touch.has-hover) ? Theme.fg : Theme.fg-muted;
 
     animate tint { duration: 140ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
@@ -109,8 +105,8 @@ component RailItem inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: root.named ? root.height / 2 - 15px : (root.height - self.height) / 2;
         glyph: root.glyph;
-        size: root.named ? 14px : 16px;
-        tint: root.tint;
+        size: Theme.host.active ? (root.named ? 16px : 18px) : (root.named ? 14px : 16px);
+        tint: Theme.host.active && root.current ? Theme.accent : root.tint;
     }
 
     if root.named: name := Text {
@@ -120,6 +116,7 @@ component RailItem inherits Rectangle {
         text: root.label;
         color: root.tint;
         font-size: Theme.fs-xs;
+        font-weight: root.current ? Theme.weight-title : Theme.weight-body;
         horizontal-alignment: center;
         overflow: elide;
 
@@ -278,6 +275,10 @@ component Chips inherits Rectangle {
 // pixel between panel sizes is not visible.
 component ImportButton inherits Rectangle {
     in property <bool> busy;
+    in property <bool> compact;
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { if (!root.busy) { root.clicked(); } }
     // Reused by the templates page as "save as template", so the words and
     // the mark are parameters with the import ones as defaults.
     in property <string> label: I18n.t("mediaPane.import");
@@ -316,8 +317,8 @@ component ImportButton inherits Rectangle {
     height: 36px;
     border-width: 1px;
     border-radius: Theme.r;
-    border-color: (touch.has-hover && !root.busy) ? Theme.accent : Theme.line-strong;
-    background: root.ground;
+    border-color: (touch.has-hover && !root.busy) ? Theme.accent : Theme.host.active ? Theme.line : Theme.line-strong;
+    background: Theme.host.active ? (touch.has-hover && !root.busy ? Theme.field-hover : Theme.field) : root.ground;
     opacity: root.busy ? 0.4 : 1.0;
 
     animate background, border-color { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
@@ -327,22 +328,23 @@ component ImportButton inherits Rectangle {
         // Shoulders on the words, so a button sized to its own label — the
         // media page's, which is one word — still reads as a zone to drop on
         // rather than as the text with a box drawn round it.
-        padding-left: 18px;
-        padding-right: 18px;
-        spacing: 8px;
+        padding-left: root.compact ? 7px : Theme.host.active ? 10px : 18px;
+        padding-right: self.padding-left;
+        spacing: Theme.host.active ? 6px : 8px;
 
         VerticalLayout {
             alignment: center;
             Icon {
                 glyph: root.glyph;
                 size: 14px;
-                tint: touch.has-hover ? Theme.fg : Theme.fg-muted;
+                tint: Theme.host.active ? Theme.accent : touch.has-hover ? Theme.fg : Theme.fg-muted;
             }
         }
 
-        Text {
+        if !root.compact: Text {
+            overflow: elide;
             text: root.busy ? root.busy-label : root.label;
-            color: touch.has-hover ? Theme.fg : Theme.fg-muted;
+            color: Theme.host.active || touch.has-hover ? Theme.fg : Theme.fg-muted;
             font-size: Theme.fs;
             vertical-alignment: center;
         }
@@ -353,33 +355,38 @@ component ImportButton inherits Rectangle {
     // Both axes pinned on every bite: an element given only one coordinate is
     // centred on the other axis by default, which drew the top run's dashes
     // across the middle of the button.
-    for step in root.dashes-h: Rectangle {
+    for step in (Theme.host.active ? 0 : root.dashes-h): Rectangle {
         x: root.inset + (step + 0.5) * root.pitch-h - root.bite-h / 2;
         y: 0;
         width: root.bite-h;
         height: 1px;
         background: root.ground;
     }
-    for step in root.dashes-h: Rectangle {
+    for step in (Theme.host.active ? 0 : root.dashes-h): Rectangle {
         x: root.inset + (step + 0.5) * root.pitch-h - root.bite-h / 2;
         y: root.height - 1px;
         width: root.bite-h;
         height: 1px;
         background: root.ground;
     }
-    for step in root.dashes-v: Rectangle {
+    for step in (Theme.host.active ? 0 : root.dashes-v): Rectangle {
         x: 0;
         y: root.inset + (step + 0.5) * root.pitch-v - root.bite-v / 2;
         width: 1px;
         height: root.bite-v;
         background: root.ground;
     }
-    for step in root.dashes-v: Rectangle {
+    for step in (Theme.host.active ? 0 : root.dashes-v): Rectangle {
         x: root.width - 1px;
         y: root.inset + (step + 0.5) * root.pitch-v - root.bite-v / 2;
         width: 1px;
         height: root.bite-v;
         background: root.ground;
+    }
+
+    if root.compact: Tip {
+        text: root.busy ? root.busy-label : root.label;
+        active: touch.has-hover;
     }
 
     touch := TouchArea {
@@ -1946,7 +1953,7 @@ export component MediaPane inherits Rectangle {
     property <int> effects-shelf: root.audio-shelf ? 2 : 1;
 
     /// The rail of pages. As wide as "Transitions" needs.
-    property <length> rail-w: 68px;
+    property <length> rail-w: Theme.host.active && !root.named ? 46px : 68px;
     /// What each of the eleven items gets of the rail's height: roomy where
     /// there is room, names kept as long as they fit, then the marks alone,
     /// and only then does the rail scroll.
@@ -1968,7 +1975,9 @@ export component MediaPane inherits Rectangle {
         : root.tab == 7 ? I18n.t("mediaPane.adjustments")
         : I18n.t("mediaPane.templates");
     /// The page has categories to choose among.
-    property <bool> has-chips: root.tab == 0 || root.tab == 8 || root.tab == 1
+    property <bool> empty-bin: Theme.host.active && root.tab == 0 && !root.in-folder
+        && root.filter == MediaFilter.all && root.count-all == 0 && root.items.length == 0;
+    property <bool> has-chips: (root.tab == 0 && !root.empty-bin) || root.tab == 8 || root.tab == 1
         || root.tab == 3 || root.tab == 4 || root.tab == 5 || root.tab == 7;
 
     // The catalogues. The ids are written into project files, so they are
@@ -2217,9 +2226,66 @@ export component MediaPane inherits Rectangle {
                     preferred-height: 0px;
                     vertical-stretch: 1;
 
-                    if root.tab == 0: HorizontalLayout {
+                    if root.empty-bin: VerticalLayout {
+                        padding: 12px;
+                        spacing: 10px;
+
+                        Rectangle {
+                            height: Math.max(132px, Math.min(208px, pages.height - 74px));
+                            border-radius: Theme.r-lg;
+                            border-width: 1px;
+                            border-color: import-touch.has-hover ? Theme.accent : Theme.line;
+                            background: import-touch.has-hover ? Theme.accent-soft : Theme.well;
+                            accessible-role: button;
+                            accessible-label: I18n.t("mediaPane.import");
+                            accessible-action-default => { if (!root.importing) { root.import-media(); } }
+                            animate background, border-color { duration: 120ms; }
+
+                            VerticalLayout {
+                                padding: 10px;
+                                spacing: 8px;
+                                alignment: center;
+                                HorizontalLayout {
+                                    alignment: center;
+                                    Icon {
+                                        glyph: Glyph.import;
+                                        size: 24px;
+                                        tint: Theme.accent;
+                                    }
+                                }
+                                Text {
+                                    text: root.importing ? I18n.t("mediaPane.importing") : I18n.t("mediaPane.import");
+                                    font-size: Theme.fs;
+                                    font-weight: Theme.weight-title;
+                                    color: Theme.fg;
+                                    horizontal-alignment: center;
+                                    overflow: elide;
+                                }
+                                Text {
+                                    text: I18n.host-import-hint;
+                                    font-size: Theme.fs-sm;
+                                    color: Theme.fg-muted;
+                                    wrap: word-wrap;
+                                    horizontal-alignment: center;
+                                }
+                            }
+                            import-touch := TouchArea {
+                                enabled: !root.importing;
+                                mouse-cursor: pointer;
+                                clicked => { root.import-media(); }
+                            }
+                        }
+                        ImportButton {
+                            height: 30px;
+                            glyph: Glyph.folder-plus;
+                            label: I18n.t("mediaBin.newFolder");
+                            clicked => { root.folder-new(); }
+                        }
+                    }
+
+                    if root.tab == 0 && !root.empty-bin: HorizontalLayout {
                         padding: 8px;
-                        spacing: 8px;
+                        spacing: Theme.host.active ? 4px : 8px;
                         // Import holds the left edge at the width its own word
                         // needs; sort and filter are pushed against the right by
                         // the gap between, which is the only part of the row with
@@ -2230,6 +2296,7 @@ export component MediaPane inherits Rectangle {
                             // rows that failed to line up.
                             height: Theme.h;
                             horizontal-stretch: 0;
+                            compact: Theme.host.active && root.width - root.rail-w < 210px;
                             busy: root.importing;
                             clicked => { root.import-media(); }
                         }
@@ -2344,7 +2411,7 @@ export component MediaPane inherits Rectangle {
                         }
                     }
 
-                    if root.tab == 0 && root.items.length == 0: Empty {
+                    if root.tab == 0 && !root.empty-bin && root.items.length == 0: Empty {
                         glyph: Glyph.import;
                         text: root.filter == MediaFilter.speech
                             ? I18n.t("mediaPane.nothingReadAloudYet")

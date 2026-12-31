@@ -534,8 +534,9 @@ export component Param inherits VerticalLayout {
     in property <bool> rests: false;
     pure callback rest(value: float) -> float;
 
-    padding-left: Theme.pad;
-    padding-right: Theme.pad;
+    property <bool> compact: Theme.host.active && root.width < 266px;
+    padding-left: root.compact ? 10px : Theme.pad;
+    padding-right: self.padding-left;
     spacing: 4px;
 
     HorizontalLayout {
@@ -544,10 +545,16 @@ export component Param inherits VerticalLayout {
         Text {
             text: root.label;
             color: Theme.fg-muted;
-            font-size: Theme.fs;
+            font-size: root.compact ? Theme.fs-sm : Theme.fs;
             vertical-alignment: center;
+            overflow: elide;
+            min-width: 0px;
+            Tip {
+                text: root.label;
+                active: label-touch.has-hover && parent.preferred-width > parent.width;
+            }
 
-            TouchArea {
+            label-touch := TouchArea {
                 enabled: root.enabled;
                 double-clicked => {
                     root.value = root.default-value;
@@ -572,9 +579,10 @@ export component Param inherits VerticalLayout {
             vertical-alignment: center;
         }
 
-        if !root.rail: Rectangle { width: 8px; }
+        if !root.rail: Rectangle { width: root.compact ? 4px : 8px; }
         if !root.rail: NumberField {
-            width: root.unit == "" ? 64px : 84px;
+            width: root.compact ? (root.dial || root.unit == "" ? 64px : 72px)
+                : root.unit == "" ? 64px : 84px;
             value <=> root.value;
             minimum: root.minimum;
             maximum: root.maximum;
@@ -600,7 +608,7 @@ export component Param inherits VerticalLayout {
             changed(v) => { root.changed(v); }
         }
 
-        if root.dial: Rectangle { width: 8px; }
+        if root.dial: Rectangle { width: root.compact ? 4px : 8px; }
         if root.dial: VerticalLayout {
             alignment: center;
             TurnDial {

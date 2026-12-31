@@ -89,7 +89,7 @@ mod wayland_drop {
     }
 }
 
-use dock::{Dock, SEAT_MIN_GRAB, SEAT_MIN_H, SEAT_MIN_W};
+use dock::{Dock, SEAT_MIN_H, SEAT_MIN_W};
 use host::{Host, Shell};
 use panes::Msg;
 use panes::account::AccountMsg;
@@ -1279,13 +1279,8 @@ fn build_editor(
         let Dock::Split { columns, ratio, .. } = state.dock.at_mut(&path) else {
             return;
         };
-        let wanted = if *columns { SEAT_MIN_W } else { SEAT_MIN_H };
-        let floor = if wanted * 2.0 <= extent {
-            wanted
-        } else {
-            SEAT_MIN_GRAB.min(extent / 2.0)
-        } / extent;
-        *ratio = (from + delta / extent).clamp(floor, 1.0 - floor);
+        let start = dock::split_position(*columns, extent, from * extent);
+        *ratio = dock::split_position(*columns, extent, start + delta) / extent;
     }));
 
     // ── the bin ──

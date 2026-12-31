@@ -407,15 +407,7 @@ export component TimelinePane inherits Rectangle {
     }
 
     Pane {
-        // The one edge kept when the outlines came off. The timeline sits
-        // under the three panes above it rather than beside anything, so its
-        // top is the only pane edge in the window that a gutter does not
-        // already draw against a darker ground — and the tab strip runs right
-        // up to it, which without a rule reads as tabs hanging off nothing.
-        //
-        // Inside the Pane and above the tabs, so the layout gives it a row of
-        // its own and nothing has to be nudged down by a pixel to make room.
-        Rectangle {
+        if !Theme.host.active: Rectangle {
             height: 1px;
             background: Theme.line;
         }

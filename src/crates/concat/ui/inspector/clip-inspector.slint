@@ -1736,15 +1736,16 @@ export component VideoPanel inherits VerticalLayout {
             // vertical cut needs one way or the other.
             if Backdrop.can-frame: Row {
                 label: I18n.t("common.size");
+                label-width: Theme.host.active && root.width < 266px ? 50px : Theme.label-w;
                 Button {
                     label: I18n.t("clipInspector.fit");
-                    glyph: Glyph.fit;
+                    glyph: Theme.host.active && root.width < 272px ? Glyph.none : Glyph.fit;
                     horizontal-stretch: 1;
                     clicked => { Backdrop.frame(false); }
                 }
                 Button {
                     label: I18n.t("clipInspector.fill");
-                    glyph: Glyph.maximize;
+                    glyph: Theme.host.active && root.width < 272px ? Glyph.none : Glyph.maximize;
                     horizontal-stretch: 1;
                     clicked => { Backdrop.frame(true); }
                 }

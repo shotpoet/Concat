@@ -46,7 +46,7 @@ component RatioGlyph inherits Rectangle {
     in property <float> ratio-h: 9;
     in property <brush> tint: Theme.fg-dim;
 
-    property <float> scale: 14 / Math.max(root.ratio-w, root.ratio-h);
+    property <float> scale: 14 / Math.max(1, root.ratio-w, root.ratio-h);
 
     width: 14px;
     height: 14px;
@@ -79,7 +79,10 @@ component RatioPicker inherits Rectangle {
     in property <[int]> widths;
     in property <[int]> heights;
     in property <[string]> names;
-    in-out property <int> current;
+    in property <int> current;
+    in property <int> frame-w;
+    in property <int> frame-h;
+    property <string> size-label: "\{root.frame-w} × \{root.frame-h}";
 
     callback changed(index: int);
 
@@ -98,7 +101,6 @@ component RatioPicker inherits Rectangle {
 
     function commit(index: int) {
         if (index >= 0 && index < root.names.length) {
-            root.current = index;
             root.changed(index);
         }
         list.close();
@@ -112,8 +114,8 @@ component RatioPicker inherits Rectangle {
         VerticalLayout {
             alignment: center;
             RatioGlyph {
-                ratio-w: root.widths[root.current];
-                ratio-h: root.heights[root.current];
+                ratio-w: root.frame-w;
+                ratio-h: root.frame-h;
                 tint: Theme.fg;
             }
         }
@@ -122,6 +124,11 @@ component RatioPicker inherits Rectangle {
             alignment: center;
             Icon { glyph: Glyph.chevron-down; size: 12px; tint: Theme.fg-muted; }
         }
+    }
+
+    Tip {
+        text: root.size-label;
+        active: trigger.has-hover && !root.open;
     }
 
     trigger := TouchArea {
@@ -138,7 +145,7 @@ component RatioPicker inherits Rectangle {
         x: root.width - 208px;
         y: root.height + 4px;
         width: 208px;
-        height: root.names.length * root.row-h + 8px;
+        height: (root.names.length + (root.current < 0 ? 1 : 0)) * root.row-h + 8px;
         close-policy: close-on-click-outside;
 
         Rectangle {
@@ -151,6 +158,32 @@ component RatioPicker inherits Rectangle {
             VerticalLayout {
                 padding: 4px;
                 alignment: start;
+
+                if root.current < 0: HorizontalLayout {
+                    height: root.row-h;
+                    padding-left: 6px;
+                    padding-right: 8px;
+                    spacing: 8px;
+                    VerticalLayout {
+                        alignment: center;
+                        RatioGlyph {
+                            ratio-w: root.frame-w;
+                            ratio-h: root.frame-h;
+                            tint: Theme.accent;
+                        }
+                    }
+                    Text {
+                        text: root.size-label;
+                        color: Theme.fg;
+                        font-size: Theme.fs;
+                        vertical-alignment: center;
+                    }
+                    Rectangle { horizontal-stretch: 1; }
+                    VerticalLayout {
+                        alignment: center;
+                        Icon { glyph: Glyph.check; size: 14px; tint: Theme.accent; }
+                    }
+                }
 
                 for name[index] in root.names: Rectangle {
                     height: root.row-h;
@@ -311,6 +344,10 @@ component Grip inherits Rectangle {
 /// One selected picture: its outline, its grips and its readout.
 component StageItem inherits Rectangle {
     in property <StageItemData> item;
+    in property <length> visible-left;
+    in property <length> visible-top;
+    in property <length> visible-right;
+    in property <length> visible-bottom;
 
     callback grip-pressed(grip: int, x: float, y: float);
     callback dragged(x: float, y: float, snap: bool);
@@ -325,7 +362,7 @@ component StageItem inherits Rectangle {
     property <float> c: Math.cos(root.turn);
     property <float> s: Math.sin(root.turn);
     /// How far the rotation handle stands off the top edge.
-    property <length> stem: 22px;
+    property <length> stem: Theme.host.active ? 18px : 22px;
     /// The half-height of the box's axis-aligned bounds: where a readout can
     /// sit without the rotated box ever crossing it.
     property <length> below: (root.bw * Math.abs(root.s) + root.bh * Math.abs(root.c)) / 2;
@@ -416,8 +453,11 @@ component StageItem inherits Rectangle {
 
     // The readout, clear of the box on whichever side is down.
     Rectangle {
-        x: root.cx - self.width / 2;
-        y: root.cy + root.below + 8px;
+        property <length> below-y: root.cy + root.below + 8px;
+        x: Math.max(root.visible-left + 4px,
+            Math.min(root.cx - self.width / 2, root.visible-right - self.width - 4px));
+        y: Math.max(root.visible-top + 4px,
+            Math.min(self.below-y, root.visible-bottom - self.height - 3px));
         width: readout.preferred-width + 12px;
         height: 18px;
         border-radius: Theme.r-sm;
@@ -877,6 +917,10 @@ component StageOverlay inherits Rectangle {
             width: parent.width;
             height: parent.height;
             item: entry;
+            visible-left: -root.x;
+            visible-top: -root.y;
+            visible-right: root.well-w - root.x;
+            visible-bottom: root.well-h - root.y;
             trim-held: root.trim-held;
             trim-key(held) => { root.trim-key(held); }
             grip-pressed(grip, x, y) => { root.grip-pressed(entry.id, grip, x, y); }
@@ -1062,7 +1106,9 @@ export component PreviewPane inherits Rectangle {
 
             property <length> pad: 16px;
             property <length> room-w: Math.max(1px, self.width - 2 * self.pad);
-            property <length> room-h: Math.max(1px, self.height - 2 * self.pad);
+            property <length> vertical-pad: Theme.host.active && !root.full
+                ? Math.min(30px, self.height * 0.14) : self.pad;
+            property <length> room-h: Math.max(1px, self.height - 2 * self.vertical-pad);
 
             // ── the view ──
             //
@@ -1212,7 +1258,7 @@ export component PreviewPane inherits Rectangle {
 
                 // Where a decoded frame will be drawn. Until then the stage
                 // reports what is actually under the playhead.
-                if !root.has-picture: VerticalLayout {
+                if !root.has-picture && (!Theme.host.active || root.duration > 0): VerticalLayout {
                     alignment: center;
                     spacing: 10px;
 
@@ -1523,6 +1569,8 @@ export component PreviewPane inherits Rectangle {
                             widths: root.ratios-w;
                             heights: root.ratios-h;
                             names: root.ratio-names;
+                            frame-w: root.output-width;
+                            frame-h: root.output-height;
                             current: root.ratio-index;
                             changed(index) => { root.ratio-changed(index); }
                         }

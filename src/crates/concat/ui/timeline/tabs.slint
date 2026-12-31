@@ -40,29 +40,15 @@ component Tab inherits Rectangle {
     property <length> furniture: root.closable ? 38px : 22px;
 
     width: renaming ? 112px : root.text-w + root.furniture;
-    height: 30px;
-    border-radius: Theme.r-sm;
-    // Bottom corners squared: the tab meets the strip's edge, it does not
-    // float above it. Slint has no per-corner radius, so the two lower corners
-    // are filled back in by the band below.
+    height: Theme.host.active ? 29px : 30px;
+    border-top-left-radius: Theme.r;
+    border-top-right-radius: Theme.r;
     background: root.current ? Theme.raised
         : touch.has-hover ? Theme.field
         : Colors.transparent;
 
     animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
-    // squares off the bottom corners the radius above rounded
-    Rectangle {
-        x: 0;
-        y: parent.height - Theme.r-sm;
-        width: parent.width;
-        height: Theme.r-sm;
-        background: parent.background;
-    }
-
-    // Everything sits inside the hover target, so the close button revealed on
-    // hover cannot blink itself out of existence by taking the hover away from
-    // the tab underneath it. Same rule as MediaCard.
     touch := TouchArea {
         mouse-cursor: pointer;
         clicked => {
@@ -185,7 +171,7 @@ export component TimelineTabs inherits Rectangle {
     /// of `from` itself. Rust discounts the moving tab.
     callback moved(from: int, to: int);
 
-    height: 32px;
+    height: Theme.host.active ? 35px : 32px;
     background: Theme.well;
 
     // The strip scrolls. Every tab is as wide as its name, so a project with

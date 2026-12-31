@@ -230,6 +230,17 @@ pub fn alone(kind: PaneKind, width: f32, height: f32) -> DockLayout {
     out
 }
 
+/// 分隔条的位置按面板的可用尺寸取整，缩放窗口和拖动时使用同一边界
+pub fn split_position(columns: bool, extent: f32, position: f32) -> f32 {
+    let minimum = if columns { SEAT_MIN_W } else { SEAT_MIN_H };
+    let floor = if minimum * 2.0 <= extent {
+        minimum
+    } else {
+        SEAT_MIN_GRAB.min(extent / 2.0)
+    };
+    position.round().clamp(floor, extent - floor)
+}
+
 pub fn lay_out(node: &Dock, (x, y, w, h): (f32, f32, f32, f32), out: &mut DockLayout) {
     match node {
         Dock::Leaf(kind) => out.seats.push(SeatBox {
@@ -255,7 +266,7 @@ pub fn lay_out(node: &Dock, (x, y, w, h): (f32, f32, f32, f32), out: &mut DockLa
 
             let along = if *columns { w } else { h };
             let usable = (along - SEAT_GAP).max(0.0);
-            let head = (usable * ratio).clamp(0.0, usable);
+            let head = split_position(*columns, usable, usable * ratio);
             out.extents[index] = usable;
             out.dividers[index] = if *columns {
                 DockDivider {

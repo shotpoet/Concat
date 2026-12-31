@@ -3,6 +3,7 @@
 
 import { Wave } from "../primitives/wave.slint";
 import { Theme } from "../theme/theme.slint";
+import { I18n } from "../i18n.slint";
 import { Fmt, Payload } from "../util.slint";
 import { Glyph, Icon } from "../icons.slint";
 import { ClipData, ClipKind, DropData, TimelineTool, TrackData } from "model.slint";
@@ -271,18 +272,9 @@ component Clip inherits Rectangle {
     /// the clip says why before you try, rather than feeling broken.
     in property <bool> locked;
 
-    // Neither `opacity` nor a rounded `clip` here, however much both would
-    // suit. A clip element is as wide as its clip is long: ten minutes at
-    // the default zoom is 12000px. `opacity` with children makes Slint
-    // flatten the element into an offscreen layer that size in every
-    // renderer. (A rounded `clip` did the same under FemtoVG; Skia, the one
-    // renderer now, clips a rounded rect in place.) The GPU refuses
-    // a texture past its limit - 8192 on the wgpu defaults - and the window
-    // dies on the frame that draws it. The body and the filmstrip clip
-    // themselves (square, so a scissor and not a layer); the outline is
-    // drawn over the children below, and a locked lane dims through the
-    // scrim after it.
-    border-radius: Theme.r-sm;
+    // 裁切只作用于片段内部图像，缩放和淡化手柄保留完整的命中范围
+    property <length> corner: Math.max(0px, Math.min(Theme.r-sm, root.width / 2, root.height / 2));
+    border-radius: root.corner;
     background: root.well;
 
     // ── body ─────────────────────────────────────────────────────────────
@@ -291,6 +283,8 @@ component Clip inherits Rectangle {
         y: root.header-h;
         width: parent.width;
         height: root.body-h;
+        border-bottom-left-radius: root.corner;
+        border-bottom-right-radius: root.corner;
         clip: true;
 
         // The audio envelope. The commands arrive normalised into a 1x1 box
@@ -501,12 +495,11 @@ component Clip inherits Rectangle {
         y: 0;
         width: parent.width;
         height: root.header-h;
-        // The corners the clip's own rounding used to cut; an all-strip clip
-        // is the whole bar, so it takes the foot's two as well.
-        border-top-left-radius: Theme.r-sm;
-        border-top-right-radius: Theme.r-sm;
-        border-bottom-left-radius: root.all-strip ? Theme.r-sm : 0px;
-        border-bottom-right-radius: root.all-strip ? Theme.r-sm : 0px;
+        border-top-left-radius: root.corner;
+        border-top-right-radius: root.corner;
+        border-bottom-left-radius: root.all-strip ? root.corner : 0px;
+        border-bottom-right-radius: root.all-strip ? root.corner : 0px;
+        clip: true;
         background: root.mark;
 
         if root.marked && root.width > 20px: Icon {
@@ -580,7 +573,7 @@ component Clip inherits Rectangle {
         y: 0;
         width: parent.width;
         height: parent.height;
-        border-radius: Theme.r-sm;
+        border-radius: root.corner;
         border-width: root.item.selected ? 2px : 1px;
         border-color: root.item.selected ? Theme.accent : root.mark;
     }
@@ -597,7 +590,7 @@ component Clip inherits Rectangle {
         y: 0;
         width: parent.width;
         height: parent.height;
-        border-radius: Theme.r-sm;
+        border-radius: root.corner;
         background: Theme.lane.with-alpha(0.45);
     }
 
@@ -903,9 +896,11 @@ component Clip inherits Rectangle {
     // direct, unhindered pointer events for 1:1 real-time drag adjustments.
     if root.has-transition && root.width > 10px: Rectangle {
         x: -root.half-w;
-        y: 0;
+        y: root.corner;
         width: root.transition-w;
-        height: parent.height;
+        height: Math.max(0px, parent.height - 2 * root.corner);
+        border-radius: Theme.r-xs;
+        clip: true;
 
         // Translucent duration wash across the seam
         Rectangle {
@@ -1141,7 +1136,7 @@ component Clip inherits Rectangle {
         width: dur-text.preferred-width + 12px;
         height: 18px;
         border-radius: 4px;
-        background: #18181c;
+        background: Theme.raised;
         border-width: 1px;
         border-color: (root.right-handle-drag || root.left-handle-drag || root.trans-btn-drag)
             ? Theme.accent
@@ -1184,7 +1179,7 @@ component Clip inherits Rectangle {
             border-radius: 3px;
             background: (root.trans-btn-hover || root.item.transition-selected)
                 ? Theme.field-hover
-                : #1e1e24;
+                : Theme.raised;
             border-width: (root.trans-btn-hover || root.item.transition-selected) ? 2px : 1px;
             border-color: (root.trans-btn-hover || root.item.transition-selected)
                 ? Theme.accent
@@ -1557,6 +1552,28 @@ export component Lanes inherits Rectangle {
             // half a screen before it, and that half is empty ground.
             visible: root.tick > 0 && self.seconds >= 0
                 && self.x >= 0px && self.x < parent.width;
+        }
+
+        if Theme.host.active && root.clips.length == 0 && root.duration-seconds <= 0
+            && !landing.has-drag && !band.drawing && root.lanes-h >= 44px && root.width > 240px: Rectangle {
+            width: Math.min(root.width - 24px, hint.preferred-width + 28px);
+            height: 30px;
+            x: (parent.width - self.width) / 2;
+            y: root.ruler-height + (root.lanes-h - self.height) / 2;
+            border-radius: self.height / 2;
+            background: Theme.panel;
+            border-width: 1px;
+            border-color: Theme.line;
+            hint := Text {
+                x: 10px;
+                width: parent.width - 20px;
+                text: I18n.host-timeline-hint;
+                font-size: Theme.fs-sm;
+                color: Theme.fg-muted;
+                vertical-alignment: center;
+                horizontal-alignment: center;
+                overflow: elide;
+            }
         }
 
         // Declared before the clips, so each clip takes its own press and what

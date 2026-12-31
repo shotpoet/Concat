@@ -134,11 +134,11 @@ export global Theme {
     /// side of it are the dense readout and the panel title. `xl` is for the
     /// few lines that are content rather than chrome — a project's name in a
     /// list — and `display` is the launch screen's heading and nothing else.
-    out property <length> fs-xs: 10px;
-    out property <length> fs-sm: 11px;
-    out property <length> fs: 12px;
-    out property <length> fs-lg: 13px;
-    out property <length> fs-xl: 14px;
+    out property <length> fs-xs: host.active ? 11px : 10px;
+    out property <length> fs-sm: host.active ? 12px : 11px;
+    out property <length> fs: host.active ? 13px : 12px;
+    out property <length> fs-lg: host.active ? 14px : 13px;
+    out property <length> fs-xl: host.active ? 15px : 14px;
     out property <length> fs-input: 15px;
     out property <length> fs-display: 34px;
     /// Sentences that wrap - a hint under a control, a note in a dialog.
@@ -171,11 +171,11 @@ export global Theme {
     // radii
     out property <length> r-xs: 3px;
     out property <length> r-sm: 5px;
-    out property <length> r: 7px;
-    out property <length> r-lg: 12px;
+    out property <length> r: host.active ? 8px : 7px;
+    out property <length> r-lg: host.active ? 14px : 12px;
     /// The dialog sheet, and nothing smaller. A modal is the largest rounded
     /// thing in the window and wants a corner to match.
-    out property <length> r-xl: 16px;
+    out property <length> r-xl: host.active ? 20px : 16px;
 
     // metrics
     out property <length> h: 28px;        // standard control height
@@ -287,13 +287,14 @@ export global Theme {
     out property <color> kind-sound-layer-well: dark ? Dark.kind-sound-layer-well : Light.kind-sound-layer-well;
 
     // timeline
-    out property <color> lane: dark ? Dark.lane : Light.lane;
-    out property <color> lane-alt: dark ? Dark.lane-alt : Light.lane-alt;
-    out property <color> ruler: dark ? Dark.ruler : Light.ruler;
+    out property <color> lane: host.active ? (dark ? host.panel.brighter(0.1) : host.page)
+        : dark ? Dark.lane : Light.lane;
+    out property <color> lane-alt: host.active ? host.well : dark ? Dark.lane-alt : Light.lane-alt;
+    out property <color> ruler: host.active ? host.panel : dark ? Dark.ruler : Light.ruler;
     out property <color> grid: dark ? Dark.grid : Light.grid;
     /// The palette's own playhead, for the dot in Settings that offers it
     /// back while a picked colour is on.
-    out property <color> playhead-default: dark ? Dark.playhead : Light.playhead;
+    out property <color> playhead-default: host.active ? host.accent : dark ? Dark.playhead : Light.playhead;
     out property <color> playhead: playhead-is-custom ? playhead-custom
         : playhead-choice <= 0 ? playhead-default
         : accent-of(playhead-choice);

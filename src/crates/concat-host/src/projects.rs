@@ -362,6 +362,32 @@ pub fn open(path: &str) -> Result<ProjectInfo, String> {
     })
 }
 
+/// 修改未打开的工程名称。保持素材路径、时间线和其他清单字段不变
+pub fn rename(root: &Path, name: &str) -> Result<(), String> {
+    let name = name.trim();
+    if name.is_empty() || name.contains(char::is_control) {
+        return Err("invalid project name".into());
+    }
+    let _lock = crate::lock::ProjectLock::acquire(root, "rename").map_err(|e| e.to_string())?;
+    let order = write_order(root);
+    let mut turn = order.turn(ticket()).ok_or("project changed")?;
+    let file = manifest_path(root);
+    let mut data: serde_json::Value =
+        serde_json::from_slice(&std::fs::read(&file).map_err(|e| e.to_string())?)
+            .map_err(|e| e.to_string())?;
+    let field = data
+        .get_mut("name")
+        .filter(|v| v.is_string())
+        .ok_or("missing project name")?;
+    if field.as_str() != Some(name) {
+        *field = serde_json::Value::String(name.to_owned());
+        let bytes = serde_json::to_vec_pretty(&data).map_err(|e| e.to_string())?;
+        replace_whole(&file, &bytes)?;
+        turn.landed();
+    }
+    Ok(())
+}
+
 /// Writes a project's document, captured at `ticket`, through
 /// [`concat_doc::save::save_document`] - written beside the old one,
 /// flushed, read back, the old save kept as `.prev`, swapped in - and then

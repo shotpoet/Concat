@@ -141,6 +141,7 @@ impl Editor {
                 .set_lang(i18n::current().into());
             self.app.global::<Theme>().set_dark(dark);
             studio.open_project_at(path)?;
+            studio.media_jump = studio.media_jump.wrapping_add(1);
         }
         REQUEST.set(None);
         self.publish();
@@ -188,6 +189,9 @@ impl Editor {
     /// 操作名称、方案标题和发布进度由宿主提供
     pub fn set_bar(&self, bar: HostBar) {
         if self.app.get_host_bar() != bar {
+            let strings = self.app.global::<super::I18n>();
+            strings.set_host_import_hint(bar.import_hint.clone());
+            strings.set_host_timeline_hint(bar.timeline_hint.clone());
             self.app.set_host_bar(bar);
         }
     }

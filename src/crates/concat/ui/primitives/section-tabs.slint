@@ -4,6 +4,7 @@
 import { Theme } from "../theme/theme.slint";
 import { Glyph, Icon } from "../icons.slint";
 import { FocusRing } from "focus-ring.slint";
+import { Tip } from "tooltip.slint";
 
 // The inspector's sections, inside a tab: a row of marks and words on the
 // panel itself, with no track of its own, and a bar under the one that is
@@ -23,6 +24,7 @@ export component SectionTabs inherits Rectangle {
 
     property <bool> ring;
     property <length> seg-w: root.width / Math.max(root.options.length, 1);
+    property <bool> compact: Theme.host.active && root.seg-w < 84px;
 
     min-width: 120px;
     horizontal-stretch: 1;
@@ -80,10 +82,10 @@ export component SectionTabs inherits Rectangle {
         HorizontalLayout {
             alignment: center;
             spacing: 6px;
-            padding-left: 6px;
-            padding-right: 6px;
+            padding-left: root.compact ? 3px : 6px;
+            padding-right: self.padding-left;
 
-            if index < root.icons.length: VerticalLayout {
+            if index < root.icons.length && !root.compact: VerticalLayout {
                 alignment: center;
                 Icon {
                     glyph: root.icons[index];
@@ -91,10 +93,10 @@ export component SectionTabs inherits Rectangle {
                     tint: tab.ink;
                 }
             }
-            Text {
+            label := Text {
                 text: option;
                 color: tab.ink;
-                font-size: Theme.fs;
+                font-size: root.compact ? Theme.fs-sm : Theme.fs;
                 font-weight: tab.on ? Theme.weight-title : 400;
                 vertical-alignment: center;
                 overflow: elide;
@@ -103,6 +105,10 @@ export component SectionTabs inherits Rectangle {
             }
         }
 
+        Tip {
+            active: segment.has-hover && label.preferred-width > label.width;
+            text: option;
+        }
         segment := TouchArea {
             mouse-cursor: pointer;
             clicked => {

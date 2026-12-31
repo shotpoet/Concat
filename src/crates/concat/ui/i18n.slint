@@ -17,6 +17,9 @@
 // `{1}` where the values go, so a translator can put them where their
 // language wants them.
 export global I18n {
+    in property <string> host-import-hint;
+    in property <string> host-timeline-hint;
+
     /// The active locale's code: "en", "de", "pt-BR", ...
     in-out property <string> lang: "en";
 

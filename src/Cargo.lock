@@ -1171,6 +1171,7 @@ dependencies = [
  "concat-vision",
  "concat-worker",
  "dirs",
+ "i-slint-core",
  "image",
  "libc",
  "log",

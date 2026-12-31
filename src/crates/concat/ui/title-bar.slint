@@ -109,7 +109,24 @@ component HeaderIconButton inherits Rectangle {
     }
 }
 
+export struct HostBar {
+    back: string,
+    media: string,
+    projects: string,
+    publish: string,
+    local: string,
+    saving: string,
+    progress: string,
+}
+
 export component TitleBar inherits Rectangle {
+    in property <HostBar> host;
+    callback navigate-back();
+    callback show-media();
+    callback show-projects();
+    callback publish();
+
+    in property <bool> embedded: false;
     in property <string> project-name: I18n.t("common.untitledProject");
     /// "saved", "saving…" — the little truth beside the name. Empty hides it.
     in property <string> status: I18n.t("common.saved");
@@ -170,7 +187,7 @@ export component TitleBar inherits Rectangle {
     callback add-pane(kind: PaneKind);
     callback export-clicked();
 
-    height: 32px;
+    height: root.embedded ? 44px : 32px;
     // The window's ground, not a panel's: the strip is the frame the panes
     // float in, and it reads as one with the gutters between them.
     background: root.deep ? Theme.launch-page : Theme.page;
@@ -220,6 +237,39 @@ export component TitleBar inherits Rectangle {
         padding-right: root.own-buttons ? 0px : 8px;
         spacing: 2px;
 
+        if root.embedded: VerticalLayout {
+            alignment: center;
+            padding-right: 6px;
+            Rectangle {
+                width: back.preferred-width + 30px;
+                height: 28px;
+                border-radius: 14px;
+                border-width: 1px;
+                border-color: Theme.line;
+                background: back-touch.has-hover ? Theme.field-hover : Theme.panel;
+                Text {
+                    x: 8px;
+                    text: "‹";
+                    color: Theme.fg;
+                    font-size: 18px;
+                    height: 100%;
+                    vertical-alignment: center;
+                }
+                back := Text {
+                    x: 20px;
+                    text: root.host.back;
+                    font-size: Theme.fs;
+                    color: Theme.fg;
+                    height: 100%;
+                    vertical-alignment: center;
+                }
+                back-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.navigate-back(); }
+                }
+            }
+        }
+
         // No mark and no wordmark: the strip opens on the menus. A window
         // does not need to say whose it is on every frame, and the launch
         // screen's heading already carries the name where it means something.
@@ -267,7 +317,16 @@ export component TitleBar inherits Rectangle {
             }
         }
 
-        Rectangle { horizontal-stretch: 1; }
+        if root.embedded: MenuLabel {
+            label: root.host.projects;
+            clicked => { root.show-projects(); }
+        }
+        if root.embedded: MenuLabel {
+            label: root.host.media;
+            clicked => { root.show-media(); }
+        }
+
+        middle := Rectangle { horizontal-stretch: 1; }
 
         // Beside Settings, because it is the same sort of thing: neither one
         // is about the project, both are about the window you are looking at
@@ -284,7 +343,7 @@ export component TitleBar inherits Rectangle {
         // Who is using the window, beside what the window is set to. On
         // both screens, like Settings: an account is a fact about the
         // person, not about a project.
-        if !root.covered: VerticalLayout {
+        if !root.covered && !root.embedded: VerticalLayout {
             alignment: center;
             account := Rectangle {
                 width: 24px;
@@ -344,9 +403,12 @@ export component TitleBar inherits Rectangle {
 
             export-button := Rectangle {
                 width: label.width + icon.width + 26px;
-                height: 24px;
-                border-radius: Theme.r-sm;
-                background: export-touch.has-hover ? Theme.accent-hover : Theme.accent;
+                height: root.embedded ? 28px : 24px;
+                border-radius: root.embedded ? 14px : Theme.r-sm;
+                border-width: root.embedded ? 1px : 0px;
+                border-color: Theme.line;
+                background: root.embedded ? (export-touch.has-hover ? Theme.field-hover : Theme.panel)
+                    : export-touch.has-hover ? Theme.accent-hover : Theme.accent;
 
                 animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
@@ -355,14 +417,14 @@ export component TitleBar inherits Rectangle {
                     y: (parent.height - self.height) / 2;
                     glyph: Glyph.export;
                     size: 12px;
-                    tint: Theme.on-accent;
+                    tint: root.embedded ? Theme.fg : Theme.on-accent;
                 }
 
                 label := Text {
                     x: icon.x + icon.width + 5px;
                     y: (parent.height - self.height) / 2;
                     text: I18n.t("common.export");
-                    color: Theme.on-accent;
+                    color: root.embedded ? Theme.fg : Theme.on-accent;
                     font-size: Theme.fs;
                     font-weight: Theme.weight-title;
                 }
@@ -370,6 +432,31 @@ export component TitleBar inherits Rectangle {
                 export-touch := TouchArea {
                     mouse-cursor: pointer;
                     clicked => { root.export-clicked(); }
+                }
+            }
+        }
+
+        if root.embedded: VerticalLayout {
+            alignment: center;
+            padding-left: 6px;
+            padding-right: 6px;
+            Rectangle {
+                height: 28px;
+                width: publish-label.preferred-width + 24px;
+                border-radius: 14px;
+                background: publish-touch.has-hover ? Theme.accent-hover : Theme.accent;
+                publish-label := Text {
+                    x: 12px;
+                    height: 100%;
+                    vertical-alignment: center;
+                    text: root.host.progress == "" ? root.host.publish : root.host.progress;
+                    color: Theme.on-accent;
+                    font-size: Theme.fs;
+                    font-weight: Theme.weight-title;
+                }
+                publish-touch := TouchArea {
+                    mouse-cursor: pointer;
+                    clicked => { root.publish(); }
                 }
             }
         }
@@ -401,10 +488,11 @@ export component TitleBar inherits Rectangle {
     // laid out, so it stays centred in the window and not in whatever space
     // the menus leave over.
     centre := HorizontalLayout {
-        visible: !root.minimal;
-        x: (parent.width - self.preferred-width) / 2;
+        visible: !root.minimal && (!root.embedded || middle.width > 140px);
+        x: root.embedded ? Math.clamp((parent.width - self.width) / 2,
+            middle.x + 4px, middle.x + middle.width - self.width - 4px) : (parent.width - self.preferred-width) / 2;
         y: 0;
-        width: self.preferred-width;
+        width: root.embedded ? Math.max(0px, Math.min(self.preferred-width, middle.width - 8px)) : self.preferred-width;
         height: parent.height;
         spacing: 6px;
 
@@ -412,6 +500,8 @@ export component TitleBar inherits Rectangle {
             alignment: center;
             Text {
                 text: root.project-name;
+                overflow: elide;
+                wrap: no-wrap;
                 color: Theme.fg-muted;
                 font-size: Theme.fs;
             }
@@ -421,6 +511,7 @@ export component TitleBar inherits Rectangle {
             alignment: center;
             Text {
                 text: root.status;
+                wrap: no-wrap;
                 color: Theme.fg-dim;
                 font-size: Theme.fs-xs;
             }

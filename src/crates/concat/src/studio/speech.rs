@@ -308,14 +308,30 @@ impl Studio {
         let document = session.document();
         let settings = session.frame();
         let path = session.path().to_owned();
-        let name = format!("{} template", self.project_name);
-        let config = self.host.dirs.config.clone();
-        spawn_long(
-            move || templates::save(&config, &document, &settings, &path, &name),
+        let name = if self.embedded {
+            format!("{} · {}", self.project_name, t("mediaPane.templates"))
+        } else {
+            format!("{} template", self.project_name)
+        };
+        let config = self.template_root();
+        let metadata = self.host.template_metadata;
+        spawn_long_in_project(
+            move || {
+                let data = metadata
+                    .map(|read| read(std::path::Path::new(&path), &document))
+                    .transpose()?;
+                let info = templates::save(&config, &document, &settings, &path, &name)?;
+                if let Some(data) = data {
+                    let destination =
+                        std::path::Path::new(&info.path).join(crate::host::PROJECT_METADATA);
+                    std::fs::write(destination, data).map_err(|error| error.to_string())?;
+                }
+                Ok::<_, String>(info)
+            },
             |studio, _, _, result| match result {
                 Ok(info) => {
                     studio.notify(&tf("studio.savedTemplate", &[&info.name]), false);
-                    studio.saved_templates = templates::list(&studio.host.dirs.config);
+                    studio.saved_templates = templates::list(&studio.template_root());
                 }
                 Err(error) => studio.notify(&error, true),
             },

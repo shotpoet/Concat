@@ -526,6 +526,7 @@ impl ExportPane {
         // whose window does not answer a touch for five.
         let project = session.document();
         let project_dir = std::path::PathBuf::from(session.path());
+        let app_root = studio.embedded.then(|| studio.host.dirs.config.clone());
         let (width, height) = self.size(studio);
         let (num, den) = self.rate(studio);
         let titles = std::sync::Arc::clone(&studio.host.titles);
@@ -572,7 +573,7 @@ impl ExportPane {
                 if std::env::var_os("CONCAT_EXPORT_IN_PROCESS").is_none()
                     && let Ok(program) = std::env::current_exe()
                 {
-                    let apart = concat_host::export_apart::Order::new(
+                    let mut apart = concat_host::export_apart::Order::new(
                         &project,
                         project_dir.clone(),
                         &spec,
@@ -581,6 +582,7 @@ impl ExportPane {
                         num,
                         den,
                     );
+                    apart.app_root = app_root;
                     // The monitor's idle decoders let go first, as below:
                     // the chip has few decoder sessions, and the helper's
                     // own decoders need them.

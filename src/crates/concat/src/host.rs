@@ -30,8 +30,16 @@ use crate::gpu::Gpu;
 use crate::studio::{Models, Studio};
 use crate::ui::App;
 
+/// 从文档提取可由模板继承的宿主信息
+pub type TemplateMetadata =
+    fn(&std::path::Path, &concat_doc::model::Model) -> Result<Vec<u8>, String>;
+
+/// 模板的资源目录随新工程展开
+pub const PROJECT_METADATA: &str = "assets/host.json";
+
 /// The engine's long-lived services.
 pub struct Host {
+    pub(crate) template_metadata: Option<TemplateMetadata>,
     /// Where recents, preferences and models live on this machine.
     pub dirs: AppDirs,
     /// The audio engine and the clock.
@@ -71,9 +79,13 @@ impl Host {
     /// the window's device; with it the monitor composites where the window
     /// draws.
     pub fn start(gpu: Option<Gpu>) -> Result<Host, String> {
-        let dirs = AppDirs::locate()?;
+        Self::start_in(gpu, AppDirs::locate()?)
+    }
+
+    pub(crate) fn start_in(gpu: Option<Gpu>, dirs: AppDirs) -> Result<Host, String> {
         let _ = std::fs::create_dir_all(&dirs.config);
         let host = Host {
+            template_metadata: None,
             titles: Arc::new(concat_host::Titles::new(&dirs)),
             cutouts: Arc::new(concat_host::Cutouts::new(&dirs.data)),
             stabilizers: Arc::new(concat_host::Stabilizers::new()),
@@ -135,6 +147,11 @@ thread_local! {
 }
 
 impl Shell {
+    #[cfg(feature = "embedded")]
+    pub(crate) fn current() -> Option<Rc<Shell>> {
+        SHELL.with(|slot| slot.borrow().clone())
+    }
+
     /// Makes this the process's shell. Called once from `main`.
     pub fn install(shell: Rc<Shell>) {
         SHELL.with(|slot| *slot.borrow_mut() = Some(shell));

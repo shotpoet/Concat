@@ -110,8 +110,8 @@ use crate::grading;
 use crate::host::{
     CachedStrip, Host, MediaArt, MediaPoster, WindowArt, cached_media_art, cached_window_art,
     image_at, image_of, media_peaks, media_poster, media_strip, on_ui_in_project, spawn, spawn_art,
-    spawn_in_project, spawn_long, spawn_long_in_project, spawn_poster, spawn_strip, spawn_wave,
-    strip_window, window_art, window_span, window_start,
+    spawn_in_project, spawn_long_in_project, spawn_poster, spawn_strip, spawn_wave, strip_window,
+    window_art, window_span, window_start,
 };
 use crate::i18n::{self, t, tf};
 use crate::keymap;
@@ -1225,6 +1225,7 @@ pub struct Studio {
     pub toast: ToastState,
 
     // ── the launch screen ──
+    pub embedded: bool,
     pub on_start: bool,
     pub start: crate::panes::start::StartPane,
     pub recents: Vec<projects::Recent>,
@@ -3149,7 +3150,7 @@ fn label_of(id: &str) -> String {
 impl Studio {
     /// A window with nothing open: the launch screen, with the recents list
     /// read off disk.
-    pub fn new(host: Host) -> Self {
+    pub fn new(host: Host, embedded: bool) -> Self {
         let prefs = Preferences::load(&host.dirs);
         // The panels where the last session left them, while Settings says
         // to; a saved dock this build cannot read is the default instead.
@@ -3236,6 +3237,7 @@ impl Studio {
             menu_token: 0,
             activity_burst: None,
             toast: ToastState::default(),
+            embedded,
             on_start: true,
             start,
             recents,

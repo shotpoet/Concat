@@ -1940,7 +1940,11 @@ impl Studio {
             .unwrap_or_default()
             .into();
         editor.set_project_name(self.project_name.as_str().into());
-        editor.set_project_folder(folder.clone());
+        editor.set_project_folder(if self.embedded {
+            SharedString::default()
+        } else {
+            folder
+        });
         editor.set_timeline_name(timeline_name.clone());
         editor.set_project_output(format!("{width} × {height}").into());
         editor.set_project_rate(format!("{:.2} fps", self.frame_rate()).into());
@@ -2118,7 +2122,10 @@ impl Studio {
         editor.set_speech_open(self.speech.open);
         editor.set_voiceover_open(self.voiceover.is_open());
 
-        let bar = self.menu_bar();
+        let mut bar = self.menu_bar();
+        if self.embedded {
+            bar.retain(|row| !matches!(row.id.as_str(), "open" | "close-window"));
+        }
         app.set_app_menu_height(Self::menu_height(&bar));
         sync(&models.bar, bar);
         app.set_app_menu_token(self.menu_bar_token);

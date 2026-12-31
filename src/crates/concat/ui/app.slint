@@ -16,7 +16,7 @@ import "../../concat-text/fonts/HankenGrotesk-SemiBold.ttf";
 import "../../concat-text/fonts/HankenGrotesk-Bold.ttf";
 import "../../concat-text/fonts/HankenGrotesk-Italic.ttf";
 
-import { Theme } from "theme/theme.slint";
+import { Theme, HostColors } from "theme/theme.slint";
 import { Bezier, Curves, Fmt, Focus, Gesture, Payload } from "util.slint";
 import { EffectData } from "demo/effects-panel.slint";
 import {
@@ -77,7 +77,7 @@ import {
     StartData,
     StartScreen,
 } from "start.slint";
-import { TitleBar } from "title-bar.slint";
+import { TitleBar, HostBar } from "title-bar.slint";
 import {
     AppliedEntryData,
     AppliedParamData,
@@ -139,6 +139,8 @@ export {
     Gesture,
     Payload,
     Theme,
+    HostColors,
+    HostBar,
     Bezier,
     Editor,
     I18n,
@@ -230,6 +232,13 @@ export {
     NewVoiceData,
 }
 export component App inherits Window {
+    in property <bool> embedded: false;
+    in property <HostBar> host-bar;
+    callback host-back();
+    callback host-media();
+    callback host-projects();
+    callback host-template(string);
+    callback host-publish();
     title: "Concat";
     // The taskbar's and Alt-Tab's picture on Windows, and the window
     // list's on X11. A Mac takes its Dock icon from the bundle and ignores
@@ -343,6 +352,7 @@ export component App inherits Window {
     // cannot drag itself from inside the scene graph; the rest are seams like
     // the library callbacks above.
     in property <string> project-name: I18n.t("common.untitledProject");
+    in property <bool> project-dirty;
     in property <string> project-status: I18n.t("common.saved");
     in property <bool> macos;
     /// A sheet with pages of its own is the whole window, inside its safe
@@ -774,10 +784,16 @@ export component App inherits Window {
             // to itself; Escape, its own button and its chord give it back.
             if !(Editor.preview-full && !root.on-start): TitleBar {
                 macos: root.macos;
+                host: root.host-bar;
+                navigate-back => { root.host-back(); }
+                show-media => { root.host-media(); }
+                show-projects => { root.host-projects(); }
+                publish => { root.host-publish(); }
+                embedded: root.embedded;
                 minimal: root.on-start;
                 deep: root.on-start;
                 project-name: root.project-name;
-                status: root.project-status;
+                status: root.embedded ? (root.project-dirty ? root.host-bar.saving : root.host-bar.local) : root.project-status;
 
                 // Gate on the popup: click-outside / Escape close it without
                 // clearing Rust's open-menu, so the label would stay lit.
@@ -788,7 +804,7 @@ export component App inherits Window {
                     // Under the strip, which is 32px tall - both measured
                     // from the window's corner, past the system's bars.
                     appmenu.request-x = at-x + root.safe-area-insets.left;
-                    appmenu.request-y = 32px + root.safe-area-insets.top;
+                    appmenu.request-y = (root.embedded ? 44px : 32px) + root.safe-area-insets.top;
                     appmenu.from-end = false;
                     root.menu-by-keyboard = keyboard;
                     root.menu-opened(index);
@@ -816,7 +832,7 @@ export component App inherits Window {
                         // strip's fourth.
                         appmenu.request-x = end-x + root.safe-area-insets.left;
                         appmenu.from-end = true;
-                        appmenu.request-y = 32px + root.safe-area-insets.top;
+                        appmenu.request-y = (root.embedded ? 44px : 32px) + root.safe-area-insets.top;
                         root.menu-by-keyboard = false;
                         root.menu-opened(3);
                     } else {
@@ -1022,6 +1038,7 @@ export component App inherits Window {
     }
 
     SettingsDialog {
+        embedded: root.embedded;
         inset-top: root.safe-area-insets.top;
         inset-bottom: root.safe-area-insets.bottom;
         inset-left: root.safe-area-insets.left;

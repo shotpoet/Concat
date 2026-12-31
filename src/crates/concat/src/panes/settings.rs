@@ -327,6 +327,19 @@ impl SettingsPane {
     /// Applies one message. The studio is the rest of the window; while
     /// this runs the studio's copy of the pane is a blank it must not read.
     pub fn update(&mut self, msg: SettingsMsg, studio: &mut Studio) {
+        if studio.embedded
+            && matches!(
+                &msg,
+                SettingsMsg::CheckUpdates
+                    | SettingsMsg::InstallVersion
+                    | SettingsMsg::GpuChanged(_)
+                    | SettingsMsg::PageChanged(SERVER_PAGE | VERSION_PAGE)
+                    | SettingsMsg::ServerEnabledChanged(_)
+                    | SettingsMsg::ServerApply { .. }
+            )
+        {
+            return;
+        }
         match msg {
             SettingsMsg::Restore => {
                 self.language = studio
@@ -345,7 +358,9 @@ impl SettingsPane {
                 self.download_source = Self::download_source(studio).0;
                 self.download_base = studio.prefs.download_base.clone().unwrap_or_default();
                 Self::apply_download_source(studio);
-                self.apply_server(studio);
+                if !studio.embedded {
+                    self.apply_server(studio);
+                }
                 self.refresh(studio);
             }
             SettingsMsg::Open => {
@@ -1305,7 +1320,8 @@ impl SettingsPane {
             library: studio.prefs.syncs_library(),
             remember_layout: studio.prefs.remembers_layout(),
             gpu: !studio.prefs.draws_in_software(),
-            gpu_switchable: cfg!(any(windows, target_os = "linux", target_os = "macos")),
+            gpu_switchable: !studio.embedded
+                && cfg!(any(windows, target_os = "linux", target_os = "macos")),
             magnetic: studio.prefs.magnetic(),
             download_source: self.download_source as i32,
             download_base: self.download_base.as_str().into(),

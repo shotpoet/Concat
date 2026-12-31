@@ -35,6 +35,8 @@ mod batch_volume;
 mod chips;
 mod doc_view;
 mod dock;
+#[cfg(feature = "embedded")]
+pub mod embedded;
 mod fonts;
 mod format;
 mod gpu;
@@ -512,9 +514,112 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
         }
     };
 
+    let app = build_editor(host, safe, smoke == Smoke::No, false, project)?;
+
+    // As far as a smoke run goes: everything the first frame needs exists
+    // and has been handed to the window. The exit is the one the event
+    // loop's end takes below, for the same reason - the engine's threads
+    // are not waited on.
+    if smoke == Smoke::Start {
+        // whisper's CPU kernels, which the x86_64 Windows and Linux bundles
+        // carry as modules beside the program, one per CPU generation, for
+        // ggml to choose from (#388). A bundle without them starts and
+        // fails at its first transcription, so the smoke run loads them.
+        // Not elsewhere: there they are linked in, and asking ggml for its
+        // devices would only bring Metal up on a Mac runner for nothing.
+        #[cfg(all(
+            target_arch = "x86_64",
+            any(target_os = "windows", target_os = "linux")
+        ))]
+        match concat_speech::transcribe::cpu_backend() {
+            Ok(cpu) => log::info!("smoke: speech to text runs on {cpu}"),
+            Err(error) => {
+                log::error!(
+                    "smoke: loading speech to text's CPU kernels failed: {error}; the smoke run fails"
+                );
+                leave(1);
+            }
+        }
+        log::info!("smoke: ok");
+        leave(0);
+    }
+    // An export run goes on into the loop, where its steps run on a timer
+    // held for the loop's life.
+    let _smoke_export = match smoke {
+        Smoke::Export(clip) => Some(smoke_export::drive(clip)),
+        Smoke::No | Smoke::Start => None,
+    };
+
+    // Decoders nobody has asked a frame of for ten seconds are closed,
+    // looked at every five: each holds buffers of its own, and the playhead
+    // leaves files behind. One reopens on its next frame. Held here, for
+    // the life of the loop.
+    //
+    // And once nothing has asked for a frame since the last look, the app
+    // has gone quiet: the frame caches go down to a working set around
+    // where the monitor is, the GPU's copies of them to a quarter, and the
+    // memory all of that freed goes back to the system. Open on a 4K
+    // project, idle, it held 590 MB, a hundred of it freed and kept by the
+    // allocator; the caches fill again as soon as frames are asked for.
+    //
+    // A device that ran out of memory since the last look closes every
+    // reader not decoding now instead: a hardware one holds its pictures
+    // on the card, and the card is what ran out (#873).
+    // Every stall of the window's thread, in the log; see the function.
+    let _window_watch = watch_window_thread();
+
+    let reader_sweep = sweep_readers();
+
+    // A launch whose window drew, or was used, was not killed by its
+    // start: the mark goes then, so the next one is not started safe for
+    // nothing. See `start_watch`.
+    let startup_mark = startup_mark.map(|mark| Rc::new(start_watch::StartWatch::new(mark)));
+    if let Some(watch) = &startup_mark {
+        start_watch::install(watch);
+    }
+
+    // The chosen interface scale, as soon as the window is up.
+    slint::Timer::single_shot(std::time::Duration::ZERO, || {
+        Shell::with(|_, app| platform::apply_ui_scale(app.window()));
+    });
+
+    let result = app.run();
+    drop(reader_sweep);
+    if result.is_ok() {
+        log::debug!("close: event loop exited (ok={})", result.is_ok());
+    } else {
+        log::error!("close: event loop exited (ok={})", result.is_ok());
+    }
+    // The loop failing is the window never having run at all - on a phone
+    // whose Vulkan driver wgpu will not take, it is the whole launch, and
+    // the person sees the app vanish. Its reason goes in the log before
+    // anything else can end the process, and the exit says it failed.
+    if let Err(error) = &result {
+        log::error!(
+            "close: the window could not run: {error}; Concat quits, and the next launch starts safe"
+        );
+        // The mark stays: the next launch starts safe.
+        if let Some(watch) = &startup_mark {
+            watch.keep();
+        }
+        leave(1);
+    }
+    halt_exports();
+    drop(startup_mark);
+    leave(0);
+}
+
+fn build_editor(
+    host: Host,
+    safe: SafeStart,
+    online: bool,
+    embedded: bool,
+    project: Option<std::path::PathBuf>,
+) -> Result<App, slint::PlatformError> {
     // The base fonts, so the preset cards can be drawn in them.
     fonts::register();
     let app = App::new()?;
+    app.set_embedded(embedded);
     app.set_macos(platform::MACOS);
     // The launch screen's version line.
     app.set_app_version(env!("CARGO_PKG_VERSION").into());
@@ -523,7 +628,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     // or the community wrote - sit beside the built-ins from the first
     // frame. One that will not load is skipped, and its reason is the
     // first thing the window says.
-    let mut studio = Studio::new(host);
+    let mut studio = Studio::new(host, embedded);
     if safe == SafeStart::Crashed {
         studio.notify(&i18n::t("start.safeMode"), false);
     } else if safe == SafeStart::Hung {
@@ -537,7 +642,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     }
     studio.reload_packages(false);
     studio.watch_packages();
-    if safe != SafeStart::Crashed {
+    if !embedded && safe != SafeStart::Crashed {
         studio.sync_library();
     }
     let dark = studio.prefs.dark.unwrap_or(true);
@@ -604,11 +709,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     // The window at the size the last session left it, maximised if it
     // was, while Settings > General remembers the layout. A size too big
     // for this screen is maximised by `platform::fit_to_screen`.
-    if let Some(layout) = studio
-        .prefs
-        .layout
-        .as_ref()
-        .filter(|_| studio.prefs.remembers_layout())
+    if !embedded
+        && let Some(layout) = studio
+            .prefs
+            .layout
+            .as_ref()
+            .filter(|_| studio.prefs.remembers_layout())
     {
         if let (Some(width), Some(height)) = (layout.width, layout.height)
             && width.is_finite()
@@ -666,7 +772,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     // Who is signed in to the Hub, asked on a worker; the account button
     // shows the name kept from the last launch meanwhile. Nothing is sent
     // when nobody is signed in, and a smoke run asks nothing of a network.
-    if smoke == Smoke::No {
+    if !embedded && online {
         shell
             .studio
             .borrow_mut()
@@ -929,6 +1035,9 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     app.on_window_resized({
         let weak = app.as_weak();
         move || {
+            if embedded {
+                return;
+            }
             if let Some(app) = weak.upgrade() {
                 let maximized = platform::is_maximized(app.window());
                 if app.get_window_maximized() != maximized {
@@ -937,7 +1046,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
             }
         }
     });
-    app.set_own_window_buttons(platform::OWN_WINDOW_BUTTONS);
+    app.set_own_window_buttons(!embedded && platform::OWN_WINDOW_BUTTONS);
 
     // Mutate, then republish. Every handler is one of these three: the whole
     // window, the lanes alone (for the handlers a pointer drives directly,
@@ -3044,6 +3153,12 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
     }));
     app.on_app_menu_selected({
         move |action| {
+            if embedded && matches!(action.as_str(), "open" | "close-window" | "close-project") {
+                if action != "open" {
+                    slint::quit_event_loop().ok();
+                }
+                return;
+            }
             log::debug!("menu: {action}");
             Shell::with(|shell, app| {
                 {
@@ -3375,58 +3490,10 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
         op.done("the window is up");
     }
 
-    // As far as a smoke run goes: everything the first frame needs exists
-    // and has been handed to the window. The exit is the one the event
-    // loop's end takes below, for the same reason - the engine's threads
-    // are not waited on.
-    if smoke == Smoke::Start {
-        // whisper's CPU kernels, which the x86_64 Windows and Linux bundles
-        // carry as modules beside the program, one per CPU generation, for
-        // ggml to choose from (#388). A bundle without them starts and
-        // fails at its first transcription, so the smoke run loads them.
-        // Not elsewhere: there they are linked in, and asking ggml for its
-        // devices would only bring Metal up on a Mac runner for nothing.
-        #[cfg(all(
-            target_arch = "x86_64",
-            any(target_os = "windows", target_os = "linux")
-        ))]
-        match concat_speech::transcribe::cpu_backend() {
-            Ok(cpu) => log::info!("smoke: speech to text runs on {cpu}"),
-            Err(error) => {
-                log::error!(
-                    "smoke: loading speech to text's CPU kernels failed: {error}; the smoke run fails"
-                );
-                leave(1);
-            }
-        }
-        log::info!("smoke: ok");
-        leave(0);
-    }
-    // An export run goes on into the loop, where its steps run on a timer
-    // held for the loop's life.
-    let _smoke_export = match smoke {
-        Smoke::Export(clip) => Some(smoke_export::drive(clip)),
-        Smoke::No | Smoke::Start => None,
-    };
+    Ok(app)
+}
 
-    // Decoders nobody has asked a frame of for ten seconds are closed,
-    // looked at every five: each holds buffers of its own, and the playhead
-    // leaves files behind. One reopens on its next frame. Held here, for
-    // the life of the loop.
-    //
-    // And once nothing has asked for a frame since the last look, the app
-    // has gone quiet: the frame caches go down to a working set around
-    // where the monitor is, the GPU's copies of them to a quarter, and the
-    // memory all of that freed goes back to the system. Open on a 4K
-    // project, idle, it held 590 MB, a hundred of it freed and kept by the
-    // allocator; the caches fill again as soon as frames are asked for.
-    //
-    // A device that ran out of memory since the last look closes every
-    // reader not decoding now instead: a hardware one holds its pictures
-    // on the card, and the card is what ran out (#873).
-    // Every stall of the window's thread, in the log; see the function.
-    let _window_watch = watch_window_thread();
-
+fn sweep_readers() -> slint::Timer {
     let reader_sweep = slint::Timer::default();
     let quiet = std::cell::Cell::new((u64::MAX, false));
     let pressure = std::cell::Cell::new(concat_render::memory::pressure());
@@ -3462,43 +3529,7 @@ fn start(project: Option<std::path::PathBuf>, smoke: Smoke) -> Result<(), slint:
         },
     );
 
-    // A launch whose window drew, or was used, was not killed by its
-    // start: the mark goes then, so the next one is not started safe for
-    // nothing. See `start_watch`.
-    let startup_mark = startup_mark.map(|mark| Rc::new(start_watch::StartWatch::new(mark)));
-    if let Some(watch) = &startup_mark {
-        start_watch::install(watch);
-    }
-
-    // The chosen interface scale, as soon as the window is up.
-    slint::Timer::single_shot(std::time::Duration::ZERO, || {
-        Shell::with(|_, app| platform::apply_ui_scale(app.window()));
-    });
-
-    let result = app.run();
-    drop(reader_sweep);
-    if result.is_ok() {
-        log::debug!("close: event loop exited (ok={})", result.is_ok());
-    } else {
-        log::error!("close: event loop exited (ok={})", result.is_ok());
-    }
-    // The loop failing is the window never having run at all - on a phone
-    // whose Vulkan driver wgpu will not take, it is the whole launch, and
-    // the person sees the app vanish. Its reason goes in the log before
-    // anything else can end the process, and the exit says it failed.
-    if let Err(error) = &result {
-        log::error!(
-            "close: the window could not run: {error}; Concat quits, and the next launch starts safe"
-        );
-        // The mark stays: the next launch starts safe.
-        if let Some(watch) = &startup_mark {
-            watch.keep();
-        }
-        leave(1);
-    }
-    halt_exports();
-    drop(startup_mark);
-    leave(0);
+    reader_sweep
 }
 
 /// Whether a text field has the focus, read or write. Slint says it only
@@ -3554,6 +3585,9 @@ fn text_edit_shortcut(app: &App, action: &str) -> bool {
 /// resizes it, a resize calls back into the studio, and this runs with the
 /// studio borrowed.
 fn sync_full_screen(app: &App, studio: &mut Studio) {
+    if studio.embedded {
+        return;
+    }
     // A project closed from full screen: the next one opens on its panels.
     if studio.on_start {
         studio.preview_full = false;

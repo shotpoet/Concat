@@ -41,7 +41,26 @@ import { Accent } from "accent.slint";
 import { Dark } from "dark.slint";
 import { Light } from "light.slint";
 
+export struct HostColors {
+    active: bool,
+    page: color,
+    panel: color,
+    well: color,
+    field: color,
+    field-hover: color,
+    field-active: color,
+    line: color,
+    line-strong: color,
+    fg: color,
+    fg-muted: color,
+    fg-dim: color,
+    accent: color,
+    inverse: color,
+}
+
 export global Theme {
+    in property <HostColors> host;
+
     /// Which palette every colour below is read from. Settings > Appearance
     /// picks it (main.rs, `on_settings_theme_changed`), and every binding in
     /// the tree is a property read away from it, so the window retones in a
@@ -165,12 +184,12 @@ export global Theme {
     out property <length> label-w: 62px;
 
     // ── surfaces ─────────────────────────────────────────────────────────
-    out property <color> panel: dark ? Dark.panel : Light.panel;
-    out property <color> raised: dark ? Dark.raised : Light.raised;
-    out property <color> well: dark ? Dark.well : Light.well;
-    out property <color> field: dark ? Dark.field : Light.field;
-    out property <color> field-hover: dark ? Dark.field-hover : Light.field-hover;
-    out property <color> field-active: dark ? Dark.field-active : Light.field-active;
+    out property <color> panel: host.active ? host.panel : dark ? Dark.panel : Light.panel;
+    out property <color> raised: host.active ? host.panel : dark ? Dark.raised : Light.raised;
+    out property <color> well: host.active ? host.well : dark ? Dark.well : Light.well;
+    out property <color> field: host.active ? host.field : dark ? Dark.field : Light.field;
+    out property <color> field-hover: host.active ? host.field-hover : dark ? Dark.field-hover : Light.field-hover;
+    out property <color> field-active: host.active ? host.field-active : dark ? Dark.field-active : Light.field-active;
 
     // the launch screen's ladder: the same five steps, cut deeper. Read by
     // start.slint and by the title strip while it is up, and by nothing
@@ -184,13 +203,13 @@ export global Theme {
         dark ? Dark.launch-field-active : Light.launch-field-active;
 
     // hairlines
-    out property <color> line: dark ? Dark.line : Light.line;
-    out property <color> line-strong: dark ? Dark.line-strong : Light.line-strong;
+    out property <color> line: host.active ? host.line : dark ? Dark.line : Light.line;
+    out property <color> line-strong: host.active ? host.line-strong : dark ? Dark.line-strong : Light.line-strong;
 
     // text
-    out property <color> fg: dark ? Dark.fg : Light.fg;
-    out property <color> fg-muted: dark ? Dark.fg-muted : Light.fg-muted;
-    out property <color> fg-dim: dark ? Dark.fg-dim : Light.fg-dim;
+    out property <color> fg: host.active ? host.fg : dark ? Dark.fg : Light.fg;
+    out property <color> fg-muted: host.active ? host.fg-muted : dark ? Dark.fg-muted : Light.fg-muted;
+    out property <color> fg-dim: host.active ? host.fg-dim : dark ? Dark.fg-dim : Light.fg-dim;
     out property <color> fg-hot: dark ? Dark.fg-hot : Light.fg-hot;
 
     // accents — the chosen row of the palette that is on, spread into the
@@ -211,7 +230,13 @@ export global Theme {
         soft: accent-custom.with-alpha(dark ? 0.2 : 0.18),
         on: custom-light > 0.55 ? #16161a : #ffffff,
     };
-    out property <Accent> tone: accent-is-custom ? custom-tone
+    private property <Accent> host-tone: {
+        accent: host.accent,
+        hover: dark ? host.accent.brighter(0.1) : host.accent.darker(0.1),
+        soft: host.accent.with-alpha(dark ? 0.22 : 0.14),
+        on: host.inverse,
+    };
+    out property <Accent> tone: host.active && accent-choice == 0 ? host-tone : accent-is-custom ? custom-tone
         : dark ? Dark.accents[accent-choice] : Light.accents[accent-choice];
     out property <color> accent: tone.accent;
     out property <color> accent-hover: tone.hover;
@@ -321,8 +346,8 @@ export global Theme {
     out property <color> danger-edge: dark ? Dark.danger-edge : Light.danger-edge;
 
     // the window ground the panes float on
-    out property <color> page: dark ? Dark.page : Light.page;
-    out property <color> page-fg-muted: dark ? Dark.page-fg-muted : Light.page-fg-muted;
+    out property <color> page: host.active ? host.page : dark ? Dark.page : Light.page;
+    out property <color> page-fg-muted: host.active ? host.fg-muted : dark ? Dark.page-fg-muted : Light.page-fg-muted;
 
     // ── content ──────────────────────────────────────────────────────────
     //

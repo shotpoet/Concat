@@ -32,6 +32,9 @@ pub struct Export;
 /// Everything an export needs from the window.
 #[derive(Clone, Debug, Serialize, Deserialize)]
 pub struct Order {
+    /// 宿主的模型、字体和效果目录
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub app_root: Option<PathBuf>,
     /// A copy of the edit as it is now, saved or not, as its file's text.
     pub project: String,
     /// The project's folder, which its media's paths are relative to.
@@ -110,6 +113,13 @@ const STAGES: [&str; 4] = [
 ];
 
 impl Order {
+    fn dirs(&self) -> Result<crate::dirs::AppDirs, Halt> {
+        match &self.app_root {
+            Some(root) => Ok(crate::dirs::AppDirs::under(root)),
+            None => crate::dirs::AppDirs::locate().map_err(Halt::Failed),
+        }
+    }
+
     /// The order for an export the window would run as `spec` on a copy of
     /// `project`, at its own frame and rate.
     #[allow(clippy::too_many_arguments)]
@@ -123,6 +133,7 @@ impl Order {
         rate_den: i64,
     ) -> Order {
         Order {
+            app_root: None,
             project: concat_doc::file::write(project),
             project_dir,
             output: spec.output.clone(),
@@ -221,7 +232,7 @@ impl concat_worker::Job for Export {
         for (encoder, opened) in &order.encoders {
             concat_media::encode::assume_encoder(encoder, *opened);
         }
-        let dirs = crate::dirs::AppDirs::locate().map_err(Halt::Failed)?;
+        let dirs = order.dirs()?;
         install_packages(
             &concat_effects::Sources {
                 own: &dirs.effects(),
@@ -341,7 +352,7 @@ pub fn run_here(
     cancel: &AtomicBool,
     progress: &mut dyn FnMut(Progress),
 ) -> Result<String, Halt> {
-    let dirs = crate::dirs::AppDirs::locate().map_err(Halt::Failed)?;
+    let dirs = order.dirs()?;
     render(order, &dirs, cancel, progress)
 }
 

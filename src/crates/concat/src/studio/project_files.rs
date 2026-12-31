@@ -69,6 +69,19 @@ impl Studio {
         self.open_project(info)
     }
 
+    /// 宿主的模板与当前方案下的多个工程共用一份目录
+    pub(super) fn template_root(&self) -> std::path::PathBuf {
+        if self.embedded
+            && let Some(parent) = self
+                .session
+                .as_ref()
+                .and_then(|session| std::path::Path::new(session.path()).parent())
+        {
+            return parent.to_owned();
+        }
+        self.host.dirs.config.clone()
+    }
+
     /// Starts a new project from a saved template, asking for one file for
     /// each placeholder slot before unpacking it.
     pub fn use_template(&mut self, path: &str) {
@@ -83,7 +96,11 @@ impl Studio {
         };
         // Trimmed as the sheet's Create trims it: a space around the folder
         // is never part of it.
-        let location = self.start.location.trim().to_owned();
+        let location = if self.embedded {
+            self.template_root().to_string_lossy().into_owned()
+        } else {
+            self.start.location.trim().to_owned()
+        };
         if location.is_empty() {
             self.notify(&t("start.chooseWhereProjectFolder"), true);
             return;
@@ -169,6 +186,9 @@ impl Studio {
                     }
                 });
                 self.session = Some(session);
+                if self.embedded {
+                    self.saved_templates = templates::list(&self.template_root());
+                }
                 self.refresh_document();
                 self.unread_pending = None;
                 // The dialog starts this project blank: nothing put off in
@@ -195,6 +215,15 @@ impl Studio {
                     .get(&info.path)
                     .filter(|folder| std::path::Path::new(folder.as_str()).is_dir())
                     .cloned()
+                    .or_else(|| {
+                        if self.embedded {
+                            dirs::download_dir()
+                                .filter(|folder| folder.is_dir())
+                                .and_then(|folder| folder.into_os_string().into_string().ok())
+                        } else {
+                            None
+                        }
+                    })
                     .unwrap_or_else(|| info.path.clone());
                 self.selection.clear();
                 self.transition_selected = None;
@@ -680,9 +709,12 @@ fn choose_template_slots(
     let Some(slot) = info.slots.get(index).cloned() else {
         let template_path = info.path;
         let saved_location = location.clone();
-        spawn_long(
+        spawn_long_in_project(
             move || templates::instantiate(&template_path, &location, &name, fills),
-            move |studio, _, _, result| match result {
+            move |studio, app, _, result| match result {
+                Ok(project) if studio.embedded => {
+                    app.invoke_host_template(project.path.into());
+                }
                 Ok(project) => {
                     let made = std::path::PathBuf::from(&project.path);
                     match studio.open_project(project) {
@@ -703,10 +735,11 @@ fn choose_template_slots(
         return;
     };
 
+    let epoch = crate::host::project_epoch();
     let title = tf("studio.chooseTemplateSlot", &[&slot.name]);
     crate::host::pick_files_then(title, None, move |studio, _, _, paths| {
         // A dialog closed without a file ends the new project quietly.
-        if paths.is_empty() {
+        if paths.is_empty() || epoch != crate::host::project_epoch() {
             return;
         }
         if paths.len() > 1 {
@@ -714,7 +747,7 @@ fn choose_template_slots(
             return;
         }
         let file = paths[0].to_string_lossy().into_owned();
-        spawn(
+        spawn_in_project(
             move || {
                 let summary = media::probe(&file)?;
                 if summary.kind != slot.kind {

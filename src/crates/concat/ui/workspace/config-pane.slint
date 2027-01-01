@@ -631,14 +631,17 @@ export component ConfigPane inherits Rectangle {
                 x: parent.width - self.width - 10px;
                 y: (parent.height - self.height) / 2;
                 width: modify-label.width + 30px;
-                height: 30px;
+                height: Theme.host.active ? 32px : 30px;
                 // The control radius, not the pane's. It was the roundest of
                 // the named radii on the theory that the one button in the
                 // panel should stand apart from the fields; at 30px tall that
                 // is most of the way to a pill, and it stood apart from every
                 // other button in the window instead.
-                border-radius: Theme.r;
-                background: modify-touch.has-hover ? Theme.field-hover : Theme.field;
+                border-radius: Theme.r-md;
+                border-width: Theme.host.active ? 1px : 0px;
+                border-color: modify-touch.has-hover ? Theme.line-strong : Theme.button-line;
+                background: Theme.host.active && modify-touch.pressed ? Theme.button-active
+                    : modify-touch.has-hover ? Theme.button-hover : Theme.button;
 
                 animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 

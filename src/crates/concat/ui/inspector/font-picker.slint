@@ -85,10 +85,10 @@ export component FontPicker inherits Rectangle {
         close-policy: close-on-click-outside;
 
         Rectangle {
-            background: Theme.raised;
+            background: Theme.menu;
             border-width: 1px;
-            border-color: Theme.line-strong;
-            border-radius: Theme.r;
+            border-color: Theme.menu-line;
+            border-radius: Theme.r-menu;
             clip: true;
 
             VerticalLayout {
@@ -117,7 +117,7 @@ export component FontPicker inherits Rectangle {
                     for name in FontSearch.matches: Rectangle {
                         height: 28px;
                         border-radius: Theme.r-sm;
-                        background: row.has-hover ? Theme.field-hover : transparent;
+                        background: row.has-hover ? Theme.menu-hover : transparent;
 
                         Text {
                             x: 8px;

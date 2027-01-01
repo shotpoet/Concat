@@ -481,7 +481,7 @@ component PageTab inherits Rectangle {
     callback clicked();
 
     height: 30px;
-    border-radius: Theme.r-sm;
+    border-radius: Theme.host.active ? Theme.r-md : Theme.r-sm;
     background: root.current ? Theme.field-active
         : touch.has-hover ? Theme.field
         : Colors.transparent;
@@ -1218,10 +1218,10 @@ export component SettingsDialog inherits Sheet {
                                 close-policy: close-on-click-outside;
 
                                 Rectangle {
-                                    background: Theme.raised;
+                                    background: Theme.menu;
                                     border-width: 1px;
-                                    border-color: Theme.line-strong;
-                                    border-radius: Theme.r;
+                                    border-color: Theme.menu-line;
+                                    border-radius: Theme.r-menu;
 
                                     ColorPicker {
                                         value: Theme.accent-is-custom ? Theme.accent-custom : Theme.accent;
@@ -1295,10 +1295,10 @@ export component SettingsDialog inherits Sheet {
                                 close-policy: close-on-click-outside;
 
                                 Rectangle {
-                                    background: Theme.raised;
+                                    background: Theme.menu;
                                     border-width: 1px;
-                                    border-color: Theme.line-strong;
-                                    border-radius: Theme.r;
+                                    border-color: Theme.menu-line;
+                                    border-radius: Theme.r-menu;
 
                                     ColorPicker {
                                         value: Theme.playhead;

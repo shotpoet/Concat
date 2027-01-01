@@ -68,7 +68,7 @@ component MenuItem inherits Rectangle {
 
     height: 26px;
     border-radius: Theme.r-sm;
-    background: touch.has-hover ? Theme.field-hover : Colors.transparent;
+    background: touch.has-hover ? Theme.menu-hover : Colors.transparent;
 
     HorizontalLayout {
         padding-left: 8px;
@@ -124,10 +124,10 @@ component AddMenu inherits Rectangle {
         close-policy: close-on-click-outside;
 
         Rectangle {
-            background: Theme.raised;
+            background: Theme.menu;
             border-width: 1px;
-            border-color: Theme.line-strong;
-            border-radius: Theme.r;
+            border-color: Theme.menu-line;
+            border-radius: Theme.r-menu;
 
             VerticalLayout {
                 padding: 4px;

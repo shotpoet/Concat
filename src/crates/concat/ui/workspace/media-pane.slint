@@ -91,7 +91,7 @@ component RailItem inherits Rectangle {
 
     callback clicked();
 
-    border-radius: Theme.host.active ? Theme.r-lg - 4px : Theme.r-sm;
+    border-radius: Theme.host.active ? Theme.r-card : Theme.r-sm;
     background: root.current ? (Theme.host.active ? Theme.accent-soft : Theme.field)
         : touch.has-hover ? Theme.field : Colors.transparent;
 
@@ -316,9 +316,12 @@ component ImportButton inherits Rectangle {
 
     height: 36px;
     border-width: 1px;
-    border-radius: Theme.r;
-    border-color: (touch.has-hover && !root.busy) ? Theme.accent : Theme.host.active ? Theme.line : Theme.line-strong;
-    background: Theme.host.active ? (touch.has-hover && !root.busy ? Theme.field-hover : Theme.field) : root.ground;
+    border-radius: self.height >= 36px ? Theme.r-card : self.height >= 30px ? Theme.r-md : Theme.r;
+    border-color: Theme.host.active ? (touch.has-hover && !root.busy ? Theme.line-strong : Theme.button-line)
+        : (touch.has-hover && !root.busy) ? Theme.accent : Theme.line-strong;
+    background: !Theme.host.active ? root.ground
+        : root.busy ? Theme.button
+        : touch.pressed ? Theme.button-active : touch.has-hover ? Theme.button-hover : Theme.button;
     opacity: root.busy ? 0.4 : 1.0;
 
     animate background, border-color { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
@@ -1543,10 +1546,10 @@ export component ShelfSearch inherits HorizontalLayout {
     if root.reloads: Rectangle {
         width: root.field-height;
         height: root.field-height;
-        border-radius: Theme.r-sm;
-        background: reload-touch.has-hover ? Theme.field-hover : Theme.field;
+        border-radius: Theme.host.active ? Theme.r-md : Theme.r-sm;
+        background: reload-touch.has-hover ? Theme.button-hover : Theme.button;
         border-width: 1px;
-        border-color: Theme.line;
+        border-color: Theme.button-line;
 
         Icon {
             x: (parent.width - self.width) / 2;
@@ -2276,7 +2279,7 @@ export component MediaPane inherits Rectangle {
                             }
                         }
                         ImportButton {
-                            height: 30px;
+                            height: 32px;
                             glyph: Glyph.folder-plus;
                             label: I18n.t("mediaBin.newFolder");
                             clicked => { root.folder-new(); }

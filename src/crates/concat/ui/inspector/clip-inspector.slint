@@ -154,7 +154,7 @@ component StarChip inherits Rectangle {
 
     width: 26px;
     height: 26px;
-    border-radius: 13px;
+    border-radius: Theme.host.active ? Theme.r-sm : 13px;
     background: root.on ? Theme.accent-soft
         : touch.has-hover ? Theme.field-hover
         : Theme.field;
@@ -594,7 +594,7 @@ export component PresetStack inherits VerticalLayout {
             // leads them, and is where a library opens.
             for label[i] in [I18n.t("common.all")]: Rectangle {
                 property <bool> picked: !root.favourites-only && root.group == -1;
-                border-radius: 13px;
+                border-radius: Theme.host.active ? Theme.r-sm : 13px;
                 background: self.picked ? Theme.accent
                     : all-touch.has-hover ? Theme.field-hover : Theme.field;
                 min-width: all-text.preferred-width + 20px;
@@ -625,7 +625,7 @@ export component PresetStack inherits VerticalLayout {
 
             for label[i] in root.group-labels: Rectangle {
                 property <bool> picked: !root.favourites-only && root.group == i;
-                border-radius: 13px;
+                border-radius: Theme.host.active ? Theme.r-sm : 13px;
                 background: self.picked ? Theme.accent
                     : pill-touch.has-hover ? Theme.field-hover : Theme.field;
                 min-width: pill-text.preferred-width + 20px;
@@ -710,7 +710,7 @@ export component PresetStack inherits VerticalLayout {
                         Rectangle {
                             width: 28px;
                             height: 28px;
-                            border-radius: 14px;
+                            border-radius: Theme.host.active ? Theme.r : 14px;
                             background: tile.in-chain ? Theme.accent
                                 : tile-touch.has-hover ? Theme.field-active : Theme.field;
 

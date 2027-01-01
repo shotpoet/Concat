@@ -111,7 +111,7 @@ component SwitchRow inherits Rectangle {
         // concentric — the same pairing the library's page strip uses for a
         // selected tab inside its track.
         border-radius: Theme.r-sm;
-        background: touch.has-hover ? Theme.field-hover : Colors.transparent;
+        background: touch.has-hover ? Theme.menu-hover : Colors.transparent;
 
         HorizontalLayout {
             padding-left: 8px;
@@ -362,10 +362,10 @@ export component PaneSwitcher inherits Rectangle {
             // list it opens are one control in two states, and one tone for
             // both is what says so; `raised` put the list a step off the thing
             // it belongs to.
-            background: Theme.field;
+            background: Theme.host.active ? Theme.menu : Theme.field;
             border-width: 1px;
-            border-color: Theme.line-strong;
-            border-radius: Theme.r;
+            border-color: Theme.menu-line;
+            border-radius: Theme.r-menu;
             clip: true;
 
             // The pane body's own wheel-scrolled box, so a list the window
@@ -440,10 +440,11 @@ export component AddPaneButton inherits Rectangle {
     property <length> menu-h: Math.min(root.list-h, Math.max(3 * 26px + 8px,
         Panes.room-below(root.absolute-position.y + root.height + 4px)));
 
-    width: 24px;
-    height: 24px;
-    border-radius: Theme.r-sm;
-    background: touch.has-hover ? Theme.field : Colors.transparent;
+    width: Theme.host.active ? 32px : 24px;
+    height: self.width;
+    border-radius: Theme.host.active ? Theme.r-md : Theme.r-sm;
+    background: Theme.host.active && touch.pressed ? Theme.field-hover
+        : touch.has-hover ? Theme.field : Colors.transparent;
 
     animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
@@ -451,7 +452,7 @@ export component AddPaneButton inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         glyph: Glyph.slot;
-        size: 14px;
+        size: Theme.host.active ? 16px : 14px;
         tint: touch.has-hover ? Theme.fg : Theme.fg-muted;
     }
 
@@ -481,10 +482,10 @@ export component AddPaneButton inherits Rectangle {
             // list it opens are one control in two states, and one tone for
             // both is what says so; `raised` put the list a step off the thing
             // it belongs to.
-            background: Theme.field;
+            background: Theme.host.active ? Theme.menu : Theme.field;
             border-width: 1px;
-            border-color: Theme.line-strong;
-            border-radius: Theme.r;
+            border-color: Theme.menu-line;
+            border-radius: Theme.r-menu;
             clip: true;
 
             PaneScroll {

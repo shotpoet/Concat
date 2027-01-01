@@ -169,10 +169,15 @@ export global Theme {
     // ── shape ────────────────────────────────────────────────────────────
     //
     // radii
-    out property <length> r-xs: 3px;
-    out property <length> r-sm: 5px;
-    out property <length> r: host.active ? 8px : 7px;
-    out property <length> r-lg: host.active ? 14px : 12px;
+    // 宿主模式按控件高度取值：16 到 22 高用 r-xs，24 到 26 用 r-sm，28 用 r，
+    // 30 到 34 用 r-md，36 及以上用 r-card，下拉列表用 r-menu
+    out property <length> r-xs: host.active ? 6px : 3px;
+    out property <length> r-sm: host.active ? 8px : 5px;
+    out property <length> r: host.active ? 9px : 7px;
+    out property <length> r-md: host.active ? 10px : r;
+    out property <length> r-card: host.active ? 12px : r;
+    out property <length> r-menu: host.active ? 12px : r;
+    out property <length> r-lg: host.active ? 16px : 12px;
     /// The dialog sheet, and nothing smaller. A modal is the largest rounded
     /// thing in the window and wants a corner to match.
     out property <length> r-xl: host.active ? 20px : 16px;
@@ -190,6 +195,21 @@ export global Theme {
     out property <color> field: host.active ? host.field : dark ? Dark.field : Light.field;
     out property <color> field-hover: host.active ? host.field-hover : dark ? Dark.field-hover : Light.field-hover;
     out property <color> field-active: host.active ? host.field-active : dark ? Dark.field-active : Light.field-active;
+
+    // 描边按钮与搜索框：底色、悬停、按下与描边
+    out property <color> button: host.active ? (dark ? host.field : host.panel) : field;
+    out property <color> button-hover: host.active ? (dark ? host.field-hover : host.field) : field-hover;
+    out property <color> button-active: host.active ? (dark ? host.field-active : host.field-hover) : field-active;
+    out property <color> button-line: host.active && dark ? host.line-strong : line;
+    /// 分段控件里选中块的底色
+    out property <color> slider: host.active ? (dark ? host.line-strong : host.panel) : field-hover;
+
+    // 弹出菜单：底色、描边、键盘或指针所在行的底色与文字
+    out property <color> menu: host.active ? button : raised;
+    out property <color> menu-line: host.active ? button-line : line-strong;
+    out property <color> menu-hover: host.active ? (dark ? host.field-active : host.field) : field-hover;
+    out property <color> menu-hot: host.active ? menu-hover : accent;
+    out property <color> on-menu-hot: host.active ? host.fg : on-accent;
 
     // the launch screen's ladder: the same five steps, cut deeper. Read by
     // start.slint and by the title strip while it is up, and by nothing
@@ -232,7 +252,7 @@ export global Theme {
     };
     private property <Accent> host-tone: {
         accent: host.accent,
-        hover: dark ? host.accent.brighter(0.1) : host.accent.darker(0.1),
+        hover: host.accent.mix(host.inverse, 88%),
         soft: host.accent.with-alpha(dark ? 0.22 : 0.14),
         on: host.inverse,
     };
@@ -240,6 +260,8 @@ export global Theme {
         : dark ? Dark.accents[accent-choice] : Light.accents[accent-choice];
     out property <color> accent: tone.accent;
     out property <color> accent-hover: tone.hover;
+    out property <color> accent-active: host.active && accent-choice == 0
+        ? host.accent.mix(host.inverse, 78%) : accent-hover;
     out property <color> accent-soft: tone.soft;
     out property <color> on-accent: tone.on;
     out property <color> green: dark ? Dark.green : Light.green;

@@ -258,9 +258,9 @@ export component ContextMenu inherits Rectangle {
         }
 
         Rectangle {
-            background: Theme.raised;
+            background: Theme.menu;
             border-width: 1px;
-            border-color: Theme.line-strong;
+            border-color: Theme.menu-line;
             border-radius: Theme.r-lg;
             clip: true;
 
@@ -296,11 +296,11 @@ export component ContextMenu inherits Rectangle {
                     }
 
                     if item.kind == MenuRow.action: row := Rectangle {
-                        border-radius: Theme.r-xs;
+                        border-radius: Theme.host.active ? Theme.r-md : Theme.r-xs;
                         property <bool> lit: (touch.has-hover || root.hot == index) && item.enabled;
                         background: !row.lit ? Colors.transparent
                             : item.danger ? Theme.danger-soft
-                            : Theme.field;
+                            : Theme.host.active ? Theme.menu-hover : Theme.field;
 
                         property <brush> ink: !item.enabled ? Theme.fg-dim
                             : item.danger ? Theme.danger

@@ -1557,13 +1557,13 @@ export component Lanes inherits Rectangle {
         if Theme.host.active && root.clips.length == 0 && root.duration-seconds <= 0
             && !landing.has-drag && !band.drawing && root.lanes-h >= 44px && root.width > 240px: Rectangle {
             width: Math.min(root.width - 24px, hint.preferred-width + 28px);
-            height: 30px;
+            height: 32px;
             x: (parent.width - self.width) / 2;
             y: root.ruler-height + (root.lanes-h - self.height) / 2;
-            border-radius: self.height / 2;
-            background: Theme.panel;
+            border-radius: Theme.r-md;
+            background: Theme.button;
             border-width: 1px;
-            border-color: Theme.line;
+            border-color: Theme.button-line;
             hint := Text {
                 x: 10px;
                 width: parent.width - 20px;

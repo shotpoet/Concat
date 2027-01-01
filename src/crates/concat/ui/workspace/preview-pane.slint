@@ -95,7 +95,8 @@ component RatioPicker inherits Rectangle {
     width: 8px + 14px + 6px + 12px + 6px;
     height: Theme.h;
     border-radius: Theme.r;
-    background: (root.open || trigger.has-hover) ? Theme.field-hover : Theme.field;
+    background: Theme.host.active && trigger.pressed ? Theme.field-active
+        : (root.open || trigger.has-hover) ? Theme.field-hover : Theme.field;
 
     animate background { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
@@ -149,10 +150,10 @@ component RatioPicker inherits Rectangle {
         close-policy: close-on-click-outside;
 
         Rectangle {
-            background: Theme.raised;
+            background: Theme.menu;
             border-width: 1px;
-            border-color: Theme.line-strong;
-            border-radius: Theme.r;
+            border-color: Theme.menu-line;
+            border-radius: Theme.r-menu;
             clip: true;
 
             VerticalLayout {
@@ -188,7 +189,7 @@ component RatioPicker inherits Rectangle {
                 for name[index] in root.names: Rectangle {
                     height: root.row-h;
                     border-radius: Theme.r-sm;
-                    background: index == root.active ? Theme.accent : Colors.transparent;
+                    background: index == root.active ? Theme.menu-hot : Colors.transparent;
 
                     HorizontalLayout {
                         padding-left: 6px;
@@ -200,13 +201,13 @@ component RatioPicker inherits Rectangle {
                             RatioGlyph {
                                 ratio-w: root.widths[index];
                                 ratio-h: root.heights[index];
-                                tint: index == root.active ? Theme.on-accent : Theme.fg-muted;
+                                tint: index == root.active ? Theme.on-menu-hot : Theme.fg-muted;
                             }
                         }
 
                         Text {
                             text: name;
-                            color: index == root.active ? Theme.on-accent : Theme.fg;
+                            color: index == root.active ? Theme.on-menu-hot : Theme.fg;
                             font-family: Theme.font-technical;
                             font-size: Theme.fs;
                             vertical-alignment: center;
@@ -216,7 +217,7 @@ component RatioPicker inherits Rectangle {
 
                         Text {
                             text: "\{root.widths[index]} × \{root.heights[index]}";
-                            color: index == root.active ? Theme.on-accent : Theme.fg-dim;
+                            color: index == root.active ? Theme.on-menu-hot : Theme.fg-dim;
                             font-family: Theme.font-technical;
                             font-size: Theme.fs-sm;
                             vertical-alignment: center;
@@ -1349,7 +1350,7 @@ export component PreviewPane inherits Rectangle {
                 y: stage.y + 8px;
                 width: look-row.preferred-width;
                 height: 24px;
-                border-radius: 12px;
+                border-radius: Theme.host.active ? Theme.r-sm : 12px;
                 background: Theme.scrim;
 
                 look-row := HorizontalLayout {
@@ -1378,7 +1379,7 @@ export component PreviewPane inherits Rectangle {
                         Rectangle {
                             width: 18px;
                             height: 18px;
-                            border-radius: 9px;
+                            border-radius: Theme.host.active ? Theme.r-xs : 9px;
                             background: end-touch.has-hover ? Theme.on-scrim.with-alpha(0.2) : transparent;
 
                             Icon {
@@ -1405,7 +1406,7 @@ export component PreviewPane inherits Rectangle {
                 y: stage.y + 8px;
                 width: chip-row.preferred-width;
                 height: 24px;
-                border-radius: 12px;
+                border-radius: Theme.host.active ? Theme.r-sm : 12px;
                 background: Theme.scrim;
 
                 chip-row := HorizontalLayout {
@@ -1426,7 +1427,7 @@ export component PreviewPane inherits Rectangle {
                         Rectangle {
                             width: 18px;
                             height: 18px;
-                            border-radius: 9px;
+                            border-radius: Theme.host.active ? Theme.r-xs : 9px;
                             background: close-touch.has-hover ? Theme.on-scrim.with-alpha(0.2) : transparent;
 
                             Icon {

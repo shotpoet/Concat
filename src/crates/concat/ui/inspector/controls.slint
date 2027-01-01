@@ -369,7 +369,7 @@ export component HelpButton inherits Rectangle {
         y: (parent.height - self.height) / 2;
         width: 16px;
         height: 16px;
-        border-radius: 8px;
+        border-radius: Theme.host.active ? Theme.r-xs : 8px;
         background: touch.has-hover ? Theme.accent-soft : Theme.field;
 
         animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
@@ -390,10 +390,10 @@ export component HelpButton inherits Rectangle {
         Tooltip {
             Rectangle {
                 width: 260px;
-                background: Theme.raised;
+                background: Theme.menu;
                 border-width: 1px;
-                border-color: Theme.line-strong;
-                border-radius: Theme.r;
+                border-color: Theme.menu-line;
+                border-radius: Theme.r-menu;
 
                 HorizontalLayout {
                     padding: 10px;
@@ -827,7 +827,7 @@ export component Switch inherits Rectangle {
     height: 17px;
     // Softly squared, not a pill: the thumb's corners sit concentric with
     // the track's, 2px in.
-    border-radius: Theme.r-sm;
+    border-radius: Theme.host.active ? self.height / 2 : Theme.r-sm;
     background: root.mixed ? Theme.accent.transparentize(0.55)
         : root.checked ? Theme.accent : Theme.field-active;
     opacity: root.enabled ? 1.0 : 0.45;
@@ -840,7 +840,7 @@ export component Switch inherits Rectangle {
         y: (parent.height - self.height) / 2;
         width: 13px;
         height: 13px;
-        border-radius: Theme.r-xs;
+        border-radius: Theme.host.active ? self.height / 2 : Theme.r-xs;
         background: Theme.on-accent;
 
         animate x { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
@@ -900,7 +900,7 @@ export component ResetButton inherits Rectangle {
 
     width: 16px;
     height: 16px;
-    border-radius: 8px;
+    border-radius: Theme.host.active ? Theme.r-xs : 8px;
     background: touch.has-hover && root.dirty ? Theme.field-hover : Theme.field;
     opacity: root.dirty ? 1.0 : 0.4;
 
@@ -948,13 +948,16 @@ export component SearchField inherits Rectangle {
     // search can be typed into at once.
     forward-focus: input;
     height: Theme.h + 4px;
-    border-radius: Theme.r;
+    border-radius: Theme.r-md;
     // A soft surface at rest, lifting under the pointer, outlined only
     // while it is being typed into: a box drawn round an empty field
     // shouted louder than anything in the list it searches.
-    background: input.has-focus || hover.has-hover ? Theme.field : Theme.raised;
+    background: Theme.host.active ? Theme.button
+        : input.has-focus || hover.has-hover ? Theme.field : Theme.raised;
     border-width: 1px;
-    border-color: input.has-focus ? Theme.accent : Colors.transparent;
+    border-color: input.has-focus ? Theme.accent
+        : !Theme.host.active ? Colors.transparent
+        : hover.has-hover ? Theme.line-strong : Theme.button-line;
 
     animate background, border-color { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
@@ -1298,10 +1301,10 @@ export component ColourField inherits HorizontalLayout {
                 close-policy: close-on-click-outside;
 
                 Rectangle {
-                    background: Theme.raised;
+                    background: Theme.menu;
                     border-width: 1px;
-                    border-color: Theme.line-strong;
-                    border-radius: Theme.r;
+                    border-color: Theme.menu-line;
+                    border-radius: Theme.r-menu;
 
                     ColorPicker {
                         value: root.value;

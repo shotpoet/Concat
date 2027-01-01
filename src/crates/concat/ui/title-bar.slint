@@ -66,8 +66,8 @@ component MenuLabel inherits Rectangle {
     width: text.preferred-width + 16px;
     Rectangle {
         y: (parent.height - self.height) / 2;
-        height: Math.min(parent.height, 30px);
-        border-radius: Theme.r;
+        height: Math.min(parent.height, Theme.host.active ? 32px : 30px);
+        border-radius: Theme.r-md;
         background: touch.pressed ? Theme.field-active
             : (root.current || touch.has-hover) ? Theme.field : Colors.transparent;
         animate background { duration: 90ms; }
@@ -92,10 +92,11 @@ component HeaderIconButton inherits Rectangle {
 
     callback clicked();
 
-    width: 24px;
-    height: 24px;
-    border-radius: Theme.r-sm;
-    background: touch.has-hover ? Theme.field : Colors.transparent;
+    width: Theme.host.active ? 32px : 24px;
+    height: self.width;
+    border-radius: Theme.host.active ? Theme.r-md : Theme.r-sm;
+    background: Theme.host.active && touch.pressed ? Theme.field-hover
+        : touch.has-hover ? Theme.field : Colors.transparent;
 
     animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
@@ -103,7 +104,7 @@ component HeaderIconButton inherits Rectangle {
         x: (parent.width - self.width) / 2;
         y: (parent.height - self.height) / 2;
         glyph: root.glyph;
-        size: 14px;
+        size: Theme.host.active ? 16px : 14px;
         tint: touch.has-hover ? Theme.fg : Theme.fg-muted;
     }
 
@@ -127,13 +128,13 @@ component HostAction inherits Rectangle {
     callback clicked();
 
     width: root.compact ? 32px : caption.preferred-width + (root.quiet ? 38px : 44px);
-    height: 30px;
-    border-radius: root.quiet ? Theme.r : self.height / 2;
+    height: 32px;
+    border-radius: Theme.r-md;
     border-width: root.primary || root.quiet ? 0px : 1px;
-    border-color: touch.has-hover ? Theme.line-strong : Theme.line;
-    background: root.primary ? (touch.pressed || touch.has-hover ? Theme.accent-hover : Theme.accent)
-        : touch.pressed ? Theme.field-active : touch.has-hover ? Theme.field-hover
-        : root.quiet ? transparent : Theme.panel;
+    border-color: touch.has-hover ? Theme.line-strong : Theme.button-line;
+    background: root.primary ? (touch.pressed ? Theme.accent-active : touch.has-hover ? Theme.accent-hover : Theme.accent)
+        : root.quiet ? (touch.pressed ? Theme.field-hover : touch.has-hover ? Theme.field : transparent)
+        : touch.pressed ? Theme.button-active : touch.has-hover ? Theme.button-hover : Theme.button;
     animate background { duration: 90ms; }
 
     accessible-role: button;

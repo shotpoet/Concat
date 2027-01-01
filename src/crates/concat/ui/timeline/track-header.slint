@@ -80,10 +80,10 @@ component SizeMenu inherits Rectangle {
         close-policy: close-on-click-outside;
 
         Rectangle {
-            background: Theme.raised;
+            background: Theme.menu;
             border-width: 1px;
-            border-color: Theme.line-strong;
-            border-radius: Theme.r;
+            border-color: Theme.menu-line;
+            border-radius: Theme.r-menu;
             clip: true;
 
             VerticalLayout {
@@ -93,7 +93,7 @@ component SizeMenu inherits Rectangle {
                 for label[index] in root.labels: Rectangle {
                     height: root.row-h;
                     border-radius: Theme.r-sm;
-                    background: pick.has-hover ? Theme.field-hover : Colors.transparent;
+                    background: pick.has-hover ? Theme.menu-hover : Colors.transparent;
 
                     HorizontalLayout {
                         padding-left: 8px;
@@ -160,10 +160,10 @@ component MoreMenu inherits Rectangle {
         close-policy: close-on-click-outside;
 
         Rectangle {
-            background: Theme.raised;
+            background: Theme.menu;
             border-width: 1px;
-            border-color: Theme.line-strong;
-            border-radius: Theme.r;
+            border-color: Theme.menu-line;
+            border-radius: Theme.r-menu;
             clip: true;
 
             VerticalLayout {
@@ -173,7 +173,7 @@ component MoreMenu inherits Rectangle {
                 Rectangle {
                     height: root.row-h;
                     border-radius: Theme.r-sm;
-                    background: delete.has-hover && root.removable ? Theme.field-hover : Colors.transparent;
+                    background: delete.has-hover && root.removable ? Theme.menu-hover : Colors.transparent;
 
                     HorizontalLayout {
                         padding-left: 8px;

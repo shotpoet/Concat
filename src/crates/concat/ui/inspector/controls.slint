@@ -553,8 +553,8 @@ export component Param inherits VerticalLayout {
             font-size: root.compact ? Theme.fs-sm : Theme.fs;
             vertical-alignment: center;
             overflow: elide;
-            min-width: root.inline ? 56px : 0px;
-            max-width: root.inline ? 56px : 100000px;
+            min-width: root.inline ? Theme.label-w : 0px;
+            max-width: root.inline ? Theme.label-w : 100000px;
             Tip {
                 text: root.label;
                 active: label-touch.has-hover && parent.preferred-width > parent.width;
@@ -704,7 +704,7 @@ export component SlideRow inherits HorizontalLayout {
     in property <float> step: 1;
     in property <float> default-value;
     in property <string> unit;
-    in property <length> label-width: Theme.host.active ? 56px : 78px;
+    in property <length> label-width: Theme.host.active ? Theme.label-w : 78px;
     in property <bool> keyable;
     in property <string> key-name;
     in property <ClipKeyData> key-state;

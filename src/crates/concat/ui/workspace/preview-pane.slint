@@ -12,6 +12,7 @@ import { Select } from "../primitives/select.slint";
 import { Pane, PaneHeader } from "pane.slint";
 import { PaneKind, PaneSwitcher } from "pane-switcher.slint";
 import { StudioTitle } from "studio-details.slint";
+import { HostLink } from "../studio-bar.slint";
 import { ClipKind, StageGuideData, StageItemData } from "../timeline/model.slint";
 import { StageField, StageLetters, StageTyping } from "stage-typing.slint";
 import { ContextMenu, MenuMetrics, MenuRow } from "../primitives/context-menu.slint";
@@ -1204,7 +1205,9 @@ export component PreviewPane inherits Rectangle {
 
             property <length> pad: root.hosted && !root.full ? 8px : 16px;
             property <length> room-w: Math.max(1px, self.width - 2 * self.pad);
-            property <length> room-h: Math.max(1px, self.height - 2 * self.pad);
+            // 全屏预览时，画面上下让出 macOS 的窗口按钮
+            property <length> pad-y: root.full && HostLink.lead > 12px ? 48px : self.pad;
+            property <length> room-h: Math.max(1px, self.height - 2 * self.pad-y);
 
             // ── the view ──
             //

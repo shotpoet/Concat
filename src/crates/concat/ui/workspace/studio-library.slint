@@ -21,50 +21,63 @@ export component StudioTabs inherits Rectangle {
     property <[Glyph]> marks: [Glyph.film, Glyph.music, Glyph.text-mark, Glyph.captions,
         Glyph.transition, Glyph.sparkle, Glyph.sliders];
     property <length> tab-w: Math.min(72px, (root.width - 14px) / 7);
+    // 当前页签的中线
+    property <length> mark;
 
     height: 49px;
 
-    for name[index] in root.names: cell := Rectangle {
-        property <bool> on: index == root.current;
-        property <color> ink: self.on ? Theme.accent : touch.has-hover ? Theme.fg : Theme.fg-muted;
-
-        x: 7px + index * root.tab-w;
+    strip := HorizontalLayout {
+        x: 7px;
         y: 0;
-        width: root.tab-w;
+        width: 7 * root.tab-w;
         height: 48px;
-        animate ink { duration: 160ms; easing: ease-out; }
 
-        accessible-role: tab;
-        accessible-label: name;
-        accessible-action-default => { root.picked(index); }
+        for name[index] in root.names: cell := Rectangle {
+            property <bool> on: index == root.current;
+            property <color> ink: self.on ? Theme.accent : touch.has-hover ? Theme.fg : Theme.fg-muted;
+            property <length> middle: self.x + self.width / 2;
 
-        Icon {
-            x: (parent.width - self.width) / 2;
-            y: 6px;
-            glyph: root.marks[index];
-            size: 18px;
-            tint: cell.ink;
-        }
-        label := Text {
-            x: 1px;
-            y: 26px;
-            width: parent.width - 2px;
-            height: 16px;
-            text: name;
-            color: cell.ink;
-            font-size: Theme.fs-xs;
-            font-weight: 500;
-            horizontal-alignment: center;
-            vertical-alignment: center;
-            overflow: elide;
-        }
-        touch := TouchArea {
-            mouse-cursor: pointer;
-            clicked => { root.picked(index); }
+            // 各页签等宽，名称较长时加宽，由其余页签让出
+            min-width: label.preferred-width + 4px;
+            preferred-width: root.tab-w;
+            horizontal-stretch: 1;
+            init => { if (self.on) { root.mark = self.middle; } }
+            changed on => { if (self.on) { root.mark = self.middle; } }
+            changed middle => { if (self.on) { root.mark = self.middle; } }
+            animate ink { duration: 160ms; easing: ease-out; }
+
+            accessible-role: tab;
+            accessible-label: name;
+            accessible-action-default => { root.picked(index); }
+
+            Icon {
+                x: (parent.width - self.width) / 2;
+                y: 6px;
+                glyph: root.marks[index];
+                size: 18px;
+                tint: cell.ink;
+            }
+            label := Text {
+                x: 1px;
+                y: 26px;
+                width: parent.width - 2px;
+                height: 16px;
+                text: name;
+                color: cell.ink;
+                font-size: Theme.fs-xs;
+                font-weight: 500;
+                horizontal-alignment: center;
+                vertical-alignment: center;
+                overflow: elide;
+            }
+            touch := TouchArea {
+                mouse-cursor: pointer;
+                clicked => { root.picked(index); }
+            }
         }
     }
     Rectangle {
-        x: 7px + root.current * root.tab-w + (root.tab-w - self.width) / 2;
+        x: strip.x + root.mark - self.width / 2;
         y: 46px;
         width: 28px;
         height: 2px;

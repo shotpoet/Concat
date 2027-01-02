@@ -180,7 +180,7 @@ impl Studio {
                 .into_iter()
                 .map(|group| match group {
                     presets::OWN_SHELF => t("textPanel.myStyles").into(),
-                    group => group.into(),
+                    group => words::label(Words::Shelf, group).into(),
                 })
                 .collect(),
         );
@@ -189,12 +189,16 @@ impl Studio {
     /// A look's card.
     pub(super) fn text_card(&self, look: &Look<'_>) -> TextCardData {
         let (id, name, state) = match look {
-            Look::Here(preset) => (&preset.id, &preset.name, CardState::Here),
-            Look::Away(item, state) => (&item.id, &item.name, *state),
+            Look::Here(preset) => (
+                &preset.id,
+                words::label(Words::Look, &preset.name),
+                CardState::Here,
+            ),
+            Look::Away(item, state) => (&item.id, item.name.clone(), *state),
         };
         TextCardData {
             id: id.as_str().into(),
-            name: name.as_str().into(),
+            name: name.into(),
             art: self
                 .text_shelf
                 .pictures
@@ -235,6 +239,7 @@ impl Look<'_> {
 pub(super) fn finds(preset: &TextPreset, query: &str) -> bool {
     let about = [
         &preset.name,
+        &words::label(Words::Look, &preset.name),
         &preset.category,
         &preset.language,
         &preset.style.content,

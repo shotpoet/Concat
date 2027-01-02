@@ -124,6 +124,7 @@ use crate::prefs::Preferences;
 use crate::presets::{self, TextPreset};
 use crate::speed_ramp;
 use crate::ui::*;
+use crate::words::{self, Words};
 
 /// The monitor's output sizes, matching the picker's rows. 4:5 and 3:4
 /// are the upright frames an Instagram post is cut to: its feed and its
@@ -1799,7 +1800,7 @@ fn shelves(
         // The shelves are built from every package and only the entries are
         // narrowed: a strip that lost a segment because a search matched
         // nothing on it would move under the pointer as you typed.
-        let name = meta.name.clone();
+        let name = words::pack(package);
         let description = meta.description.clone();
         let starred = favourites.iter().any(|held| held == &meta.id);
         let shown = if view.favourites {
@@ -1808,7 +1809,9 @@ fn shelves(
             // Across every shelf while a query is live. Someone typing
             // "echo" wants the echo, not the echo that happens to be filed
             // where they were already looking.
-            name.to_lowercase().contains(&query) || description.to_lowercase().contains(&query)
+            [&name, &meta.name, &description]
+                .iter()
+                .any(|text| text.to_lowercase().contains(&query))
         } else if !view.category.is_empty() {
             package.matches_category(&view.category)
         } else if view.group >= 0 {
@@ -1832,7 +1835,10 @@ fn shelves(
         });
     }
     (
-        groups.into_iter().map(SharedString::from).collect(),
+        groups
+            .iter()
+            .map(|group| words::label(Words::Shelf, group).into())
+            .collect(),
         entries,
     )
 }
@@ -2615,8 +2621,8 @@ fn adjust_rows(chain: &[&Effect], at: Option<Tick>) -> Vec<AppliedParamData> {
             AppliedParamData {
                 entry: -1,
                 key: param.key.as_str().into(),
-                label: param.label.as_str().into(),
-                group: param.group.as_str().into(),
+                label: words::label(Words::Knob, &param.label).into(),
+                group: words::label(Words::Section, &param.group).into(),
                 unit: param.unit.as_str().into(),
                 min: param.min as f32,
                 max: param.max as f32,
@@ -2726,7 +2732,7 @@ fn chain_colours(
                     ColourKnobData {
                         entry: index as i32,
                         key: param.key.as_str().into(),
-                        label: param.label.as_str().into(),
+                        label: words::label(Words::Knob, &param.label).into(),
                         value: unpacked(value),
                         automatic: can_automatic && unpacked(value).alpha() == 0,
                         can_automatic,
@@ -2763,7 +2769,7 @@ fn chain_choices(chain: &[&Effect]) -> Vec<ChainChoiceData> {
                     param
                         .labels
                         .get(at)
-                        .cloned()
+                        .map(|label| words::label(Words::Choice, label))
                         .unwrap_or_else(|| format!("{number}"))
                         .into()
                 })
@@ -2771,7 +2777,7 @@ fn chain_choices(chain: &[&Effect]) -> Vec<ChainChoiceData> {
             choices.push(ChainChoiceData {
                 entry: index as i32,
                 key: param.key.as_str().into(),
-                label: param.label.as_str().into(),
+                label: words::label(Words::Knob, &param.label).into(),
                 options: ModelRc::new(VecModel::from(options)),
                 values: ModelRc::new(VecModel::from(
                     param
@@ -2806,7 +2812,7 @@ fn chain_rows(chain: &[&Effect]) -> (Vec<AppliedEntryData>, Vec<AppliedParamData
         rows.push(AppliedEntryData {
             id: entry.package.as_str().into(),
             name: package
-                .map(|package| package.manifest.effect.name.clone())
+                .map(words::pack)
                 .unwrap_or_else(|| label_of(&entry.package))
                 .into(),
             on: entry.enabled,
@@ -2857,7 +2863,7 @@ fn chain_rows(chain: &[&Effect]) -> (Vec<AppliedEntryData>, Vec<AppliedParamData
             knobs.push(AppliedParamData {
                 entry: index as i32,
                 key: param.key.as_str().into(),
-                label: param.label.as_str().into(),
+                label: words::label(Words::Knob, &param.label).into(),
                 group: "".into(),
                 unit: param.unit.as_str().into(),
                 min: param.min as f32,
@@ -2918,8 +2924,8 @@ fn grading_rows(
                 wheels.push(WheelData {
                     entry,
                     key: param.key.as_str().into(),
-                    label: param.label.as_str().into(),
-                    group: param.group.as_str().into(),
+                    label: words::label(Words::Knob, &param.label).into(),
+                    group: words::label(Words::Section, &param.group).into(),
                     x: value(&x, 0.0) as f32,
                     y: value(&y, 0.0) as f32,
                     master: value(&m, param.default) as f32,
@@ -2946,8 +2952,8 @@ fn grading_rows(
                     CurveData {
                         entry,
                         key: param.key.as_str().into(),
-                        label: param.label.as_str().into(),
-                        group: param.group.as_str().into(),
+                        label: words::label(Words::Knob, &param.label).into(),
+                        group: words::label(Words::Section, &param.group).into(),
                         points: ModelRc::default(),
                         path: grading::curve_path(params, &param.key).into(),
                     },
@@ -3146,7 +3152,7 @@ fn upgraded_effects(pairs: &[(String, String)]) -> Vec<String> {
         .map(|(old, new)| {
             let new = catalogue
                 .get(new)
-                .map(|package| package.manifest.effect.name.clone())
+                .map(words::pack)
                 .unwrap_or_else(|| label_of(new));
             format!("{} → {new}", label_of(old))
         })

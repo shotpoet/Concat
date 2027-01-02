@@ -1087,7 +1087,7 @@ impl Studio {
         };
         let name = Catalogue::builtin()
             .get(&cut.effect.package)
-            .map(|package| package.manifest.effect.name.clone())
+            .map(words::pack)
             .unwrap_or_else(|| label_of(&cut.effect.package));
         crate::ui::SelectedTransitionData {
             present: true,
@@ -1126,7 +1126,7 @@ impl Studio {
                             param
                                 .labels
                                 .get(index)
-                                .cloned()
+                                .map(|label| words::label(Words::Choice, label))
                                 .unwrap_or_else(|| format!("{at}"))
                                 .into()
                         })
@@ -1138,7 +1138,7 @@ impl Studio {
                         .unwrap_or(0);
                     choices.push(crate::ui::TransitionChoiceData {
                         key: param.key.as_str().into(),
-                        label: param.label.as_str().into(),
+                        label: words::label(Words::Knob, &param.label).into(),
                         options: ModelRc::new(VecModel::from(options)),
                         values: ModelRc::new(VecModel::from(
                             param.values.iter().map(|at| *at as f32).collect::<Vec<_>>(),
@@ -1157,7 +1157,7 @@ impl Studio {
                     knobs.push(AppliedParamData {
                         entry: 0,
                         key: param.key.as_str().into(),
-                        label: param.label.as_str().into(),
+                        label: words::label(Words::Knob, &param.label).into(),
                         group: "".into(),
                         unit: param.unit.as_str().into(),
                         min: param.min as f32,
@@ -1292,7 +1292,7 @@ impl Studio {
                 .cut_in
                 .as_ref()
                 .and_then(|cut| Catalogue::builtin().get(&cut.effect.package))
-                .map(|package| package.manifest.effect.name.clone())
+                .map(words::pack)
                 .unwrap_or_default()
                 .into(),
             transition_duration: clip

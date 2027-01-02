@@ -33,6 +33,7 @@ use crate::i18n::{t, tf};
 use crate::panes::Msg;
 use crate::studio::Studio;
 use crate::ui::{SoundCardData, VoiceCardData};
+use crate::words;
 
 /// The prefix of a card id on the Mine shelf.
 const MINE: &str = "mine-";
@@ -507,7 +508,7 @@ impl Studio {
                     .effects
                     .iter()
                     .filter_map(|id| catalogue.get(id))
-                    .map(|package| package.manifest.effect.name.clone())
+                    .map(words::pack)
                     .collect();
                 VoiceCardData {
                     id: format!("style-{row}").into(),

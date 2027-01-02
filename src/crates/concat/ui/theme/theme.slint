@@ -37,6 +37,7 @@
 //     effect does rather than anything a theme decides.
 //   - Sizes under about 5px — a 2px scrollbar thumb, a 1px splitter pill.
 //     Those are shape at a scale nobody themes, and stay where they are drawn.
+import { I18n } from "../i18n.slint";
 import { Accent } from "accent.slint";
 import { Dark } from "dark.slint";
 import { Light } from "light.slint";
@@ -195,7 +196,9 @@ export global Theme {
     out property <length> bar-h: 64px;
     out property <length> gap: host.active ? 8px : 6px;
     out property <length> pad: host.active ? 12px : 14px;  // panel horizontal padding
-    out property <length> label-w: host.active ? 56px : 62px;
+    // 宿主模式下，中文标签窄，其余语言的单词较长
+    out property <length> label-w: !host.active ? 62px
+        : I18n.lang == "zh-Hans" || I18n.lang == "zh-TW" ? 56px : 76px;
 
     // ── surfaces ─────────────────────────────────────────────────────────
     out property <color> panel: host.active ? host.panel : dark ? Dark.panel : Light.panel;

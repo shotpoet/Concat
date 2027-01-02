@@ -7,9 +7,11 @@ import { Button, Progress } from "../primitives/modal.slint";
 import { Library, LibraryAsk, ShelfAwayData } from "library.slint";
 
 /// While nothing is known of what the library has: why, and what to press.
-/// Nothing once it has answered, ever.
+/// Nothing once it has answered, ever, nor inside a host, which has no
+/// library.
 export component LibraryNote inherits VerticalLayout {
-    if Library.asked == LibraryAsk.unheard || Library.asked == LibraryAsk.off: VerticalLayout {
+    if !Theme.host.active
+        && (Library.asked == LibraryAsk.unheard || Library.asked == LibraryAsk.off): VerticalLayout {
         padding-bottom: 10px;
         spacing: 8px;
 

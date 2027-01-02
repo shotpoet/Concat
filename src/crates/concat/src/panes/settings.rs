@@ -1161,22 +1161,14 @@ impl SettingsPane {
                 .map(|model| {
                     let (fetched, unpacking) =
                         downloading.get(&model.id).copied().unwrap_or((None, false));
-                    // The fast model is named for what it does, in the
-                    // reader's language; whisper's sizes by the engine's
-                    // table.
-                    let fast = model.id == concat_speech::parakeet::ID;
+                    // Named in the reader's language, a model this table
+                    // does not know by the engine's.
+                    let (name, note) = transcriber_words(&model.id)
+                        .unwrap_or_else(|| (model.label.clone(), model.blurb.clone()));
                     ModelState {
                         id: model.id.clone(),
-                        name: if fast {
-                            t("settings.fastCaptionsModel")
-                        } else {
-                            model.label.clone()
-                        },
-                        note: if fast {
-                            t("settings.fastCaptionsModelNote")
-                        } else {
-                            model.blurb.clone()
-                        },
+                        name,
+                        note,
                         megabytes: model.size_bytes as f32 / 1_000_000.0,
                         accuracy: if model.id.starts_with("tiny") {
                             2
@@ -1480,6 +1472,23 @@ fn quit_for_switch(how: &'static str, after: impl FnOnce() + Send + 'static) {
             studio.refresh_art();
         }
     });
+}
+
+/// 转写模型的名称与说明
+fn transcriber_words(id: &str) -> Option<(String, String)> {
+    Some(match id {
+        concat_speech::parakeet::ID => (
+            t("settings.fastCaptionsModel"),
+            t("settings.fastCaptionsModelNote"),
+        ),
+        "tiny.en" => (t("host.whisperTinyEn"), t("host.whisperTinyEnNote")),
+        "tiny" => (t("host.whisperTiny"), t("host.whisperTinyNote")),
+        "base.en" => (t("host.whisperBaseEn"), t("host.whisperBaseEnNote")),
+        "base" => (t("host.whisperBase"), t("host.whisperBaseNote")),
+        "small.en" => (t("host.whisperSmallEn"), t("host.whisperSmallEnNote")),
+        "small" => (t("host.whisperSmall"), t("host.whisperSmallNote")),
+        _ => return None,
+    })
 }
 
 /// A fresh token: 128 bits from the OS's randomness, as the standard

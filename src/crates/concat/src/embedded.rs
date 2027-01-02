@@ -19,6 +19,7 @@ use surface::{Backend, Surface};
 
 pub use super::host::{PROJECT_METADATA, TemplateMetadata};
 pub use super::ui::{HostBar, HostColors};
+pub use super::words::{Words, install as set_words};
 use super::{App, Host, MediaMsg, Msg, SafeStart, Shell, Theme, build_editor, i18n, sweep_readers};
 pub use slint::Color;
 
@@ -195,6 +196,11 @@ impl Editor {
             strings.set_host_timeline_hint(bar.timeline_hint.clone());
             self.app.set_host_bar(bar);
         }
+    }
+
+    /// 顶栏第一个元素距窗口左边缘，宿主据此给窗口按钮留位
+    pub fn set_lead(&self, lead: f32) {
+        self.app.global::<super::ui::HostLink>().set_lead(lead);
     }
 
     /// 使用系统标题栏时，由系统提供窗口按钮

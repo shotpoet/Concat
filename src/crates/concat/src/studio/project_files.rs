@@ -447,8 +447,8 @@ impl Studio {
             return;
         };
         match concat_host::projects::clear_cache(&path) {
-            Ok(count) => self.notify(&format!("Cleared {count} cache files"), false),
-            Err(error) => self.notify(&format!("Cache clear failed: {error}"), true),
+            Ok(count) => self.notify(&tf("host.cacheCleared", &[&count]), false),
+            Err(error) => self.notify(&tf("host.cacheFailed", &[&error]), true),
         }
         self.request_media_art();
         self.request_preview();

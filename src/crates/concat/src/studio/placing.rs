@@ -700,7 +700,7 @@ impl Studio {
         }
         let label = Catalogue::builtin()
             .get(id)
-            .map(|package| package.manifest.effect.name.clone())
+            .map(words::pack)
             .unwrap_or_default();
         let duration = f64::from(TRANSITION_DURATION);
         let playhead = f64::from(self.playhead.max(0.0));

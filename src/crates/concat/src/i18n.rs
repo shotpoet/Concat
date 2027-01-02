@@ -329,8 +329,11 @@ mod tests {
             if code != ENGLISH {
                 // A shipped translation covers the inventory: a missing
                 // line would read in English in the middle of a page.
+                // `host.` 开头的文案只在嵌入宿主窗口时显示，只提供宿主支持的语言
+                let hosted = ["es", "ja", "zh-Hans", "zh-TW"].contains(&code);
                 let missing: Vec<&String> = inventory
                     .keys()
+                    .filter(|key| hosted || !key.starts_with("host."))
                     .filter(|key| !strings.contains_key(*key))
                     .collect();
                 assert!(missing.is_empty(), "{code}.json lacks {missing:?}");

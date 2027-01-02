@@ -1287,6 +1287,10 @@ fn build_editor(
     editor.on_media_filter_changed(on_window!(|state, filter: MediaFilter| {
         state.handle(Msg::Media(MediaMsg::FilterChanged(filter)));
     }));
+    app.global::<ui::HostLink>()
+        .on_search(on_window!(|state, words: slint::SharedString| {
+            state.handle(Msg::Media(MediaMsg::Searched(words.to_string())));
+        }));
     editor.on_media_sort_changed(on_window!(|state, index: i32| {
         state.handle(Msg::Media(MediaMsg::SortChanged(index)));
     }));
@@ -3225,6 +3229,7 @@ fn build_editor(
                     let mut state = shell.studio.borrow_mut();
                     state.open_menu = -1;
                     match action.as_str() {
+                        id if id.starts_with("host-") && state.host_action(id) => {}
                         "add-selected" => state.handle(Msg::Media(MediaMsg::AddSelectedAtPlayhead)),
                         // The launch screen's own verb, from the menu bar:
                         // the picker, the check and the notice are all one
@@ -3481,6 +3486,12 @@ fn build_editor(
                         theme.get_kind_sound_layer(),
                         theme.get_kind_sound_layer_well(),
                     ),
+                };
+                // 嵌入客户端时图标用中性色，与素材卡片一致
+                let (mark, well) = if theme.get_host().active {
+                    (theme.get_fg_muted(), theme.get_field())
+                } else {
+                    (mark, well)
                 };
                 let wave = studio
                     .peaks

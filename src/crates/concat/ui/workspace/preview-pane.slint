@@ -11,6 +11,7 @@ import { NumberField } from "../primitives/number-field.slint";
 import { Select } from "../primitives/select.slint";
 import { Pane, PaneHeader } from "pane.slint";
 import { PaneKind, PaneSwitcher } from "pane-switcher.slint";
+import { StudioTitle } from "studio-details.slint";
 import { ClipKind, StageGuideData, StageItemData } from "../timeline/model.slint";
 import { StageField, StageLetters, StageTyping } from "stage-typing.slint";
 import { ContextMenu, MenuMetrics, MenuRow } from "../primitives/context-menu.slint";
@@ -75,7 +76,15 @@ component RatioGlyph inherits Rectangle {
 // what you open the list to compare; either on a closed control spends the
 // width of the tray on something the shape already says, and the size is
 // stated in the panel's header besides.
+export global Ratios {
+    out property <[string]> names: ["16:9", "16:9 4K", "9:16", "1:1", "4:5", "3:4", "4:3", "21:9"];
+}
+
 component RatioPicker inherits Rectangle {
+    /// 显示比例的名称，没有底色
+    in property <bool> named;
+    property <string> name: root.current >= 0 && root.current < root.names.length
+        ? root.names[root.current] : root.size-label;
     in property <[int]> widths;
     in property <[int]> heights;
     in property <[string]> names;
@@ -92,10 +101,12 @@ component RatioPicker inherits Rectangle {
     property <int> active;
     property <length> row-h: 26px;
 
-    width: 8px + 14px + 6px + 12px + 6px;
+    width: root.named ? word.preferred-width + 36px : 8px + 14px + 6px + 12px + 6px;
     height: Theme.h;
     border-radius: Theme.r;
-    background: Theme.host.active && trigger.pressed ? Theme.field-active
+    background: root.named && !root.open && !trigger.has-hover ? Colors.transparent
+        : root.named ? (trigger.pressed ? Theme.field-active : Theme.field)
+        : Theme.host.active && trigger.pressed ? Theme.field-active
         : (root.open || trigger.has-hover) ? Theme.field-hover : Theme.field;
 
     animate background { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
@@ -107,7 +118,23 @@ component RatioPicker inherits Rectangle {
         list.close();
     }
 
-    HorizontalLayout {
+    word := Text {
+        visible: root.named;
+        x: 10px;
+        height: parent.height;
+        text: root.name;
+        color: Theme.fg;
+        font-size: 14px;
+        vertical-alignment: center;
+    }
+    if root.named: Icon {
+        x: parent.width - self.width - 6px;
+        y: (parent.height - self.height) / 2;
+        glyph: Glyph.chevron-down;
+        size: 16px;
+        tint: Theme.fg-muted;
+    }
+    if !root.named: HorizontalLayout {
         padding-left: 8px;
         padding-right: 6px;
         spacing: 6px;
@@ -942,6 +969,55 @@ component StageOverlay inherits Rectangle {
     }
 }
 
+component TransportTool inherits VerticalLayout {
+    in property <Glyph> glyph;
+    in property <string> label;
+    in property <bool> enabled: true;
+    in property <bool> checked;
+
+    callback clicked();
+
+    alignment: center;
+    IconButton {
+        side: 32px;
+        icon-size: 20px;
+        glyph: root.glyph;
+        label: root.label;
+        enabled: root.enabled;
+        checked: root.checked;
+        clicked => { root.clicked(); }
+    }
+}
+
+component PlayButton inherits Rectangle {
+    in property <bool> playing;
+
+    callback clicked();
+
+    width: 32px;
+    height: 32px;
+    border-radius: 8px;
+    background: Theme.fg;
+    opacity: touch.pressed ? 0.8 : touch.has-hover ? 0.9 : 1.0;
+    animate opacity { duration: 160ms; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.playing ? I18n.t("previewPane.pause") : I18n.t("previewPane.play");
+    accessible-action-default => { root.clicked(); }
+
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        glyph: root.playing ? Glyph.pause : Glyph.play;
+        size: 18px;
+        tint: Theme.host.inverse;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
 export component PreviewPane inherits Rectangle {
     // ── what the output is ───────────────────────────────────────────────
     in property <int> output-width: 1920;
@@ -1016,6 +1092,11 @@ export component PreviewPane inherits Rectangle {
     /// Which seat this pane is in. It travels no further than the corner
     /// button, whose drag payload has to say where it is being taken from.
     in property <int> pane-seat;
+    /// 标题行显示的时间线名称
+    in property <string> timeline-name;
+    callback previous-cut();
+    callback next-cut();
+    property <bool> hosted: Theme.host.active;
     /// False when this is the last panel on screen. Travels the same way, and
     /// only greys the one row that would close it.
     in property <bool> pane-removable: true;
@@ -1046,7 +1127,7 @@ export component PreviewPane inherits Rectangle {
     // `OUTPUTS` in studio.rs, row for row.
     property <[int]> ratios-w: [1920, 3840, 1080, 1080, 1080, 1080, 1440, 2560];
     property <[int]> ratios-h: [1080, 2160, 1920, 1080, 1350, 1440, 1080, 1080];
-    property <[string]> ratio-names: ["16:9", "16:9 4K", "9:16", "1:1", "4:5", "3:4", "4:3", "21:9"];
+    property <[string]> ratio-names: Ratios.names;
 
     property <float> aspect: root.output-height > 0
         ? root.output-width / root.output-height : 16 / 9;
@@ -1066,7 +1147,23 @@ export component PreviewPane inherits Rectangle {
     Pane {
         border-radius: root.full ? 0px : Theme.r-lg;
 
-        if !root.full: PaneHeader {
+        if !root.full && root.hosted: StudioTitle {
+            title: I18n.t("host.player");
+            note: root.timeline-name;
+            VerticalLayout {
+                alignment: center;
+                Select {
+                    flat: true;
+                    snug: true;
+                    width: self.natural-width;
+                    current: root.quality-index;
+                    options: [I18n.t("common.full"), I18n.t("previewPane.half"), I18n.t("previewPane.quarter")];
+                    details: ["1:1", "1:2", "1:4"];
+                    changed(index) => { root.quality-changed(index); }
+                }
+            }
+        }
+        if !root.full && !root.hosted: PaneHeader {
             title: I18n.t("common.preview");
 
             // The output, stated rather than implied. Tabular-ish and dim: it
@@ -1102,14 +1199,12 @@ export component PreviewPane inherits Rectangle {
             // it rather than sit level with it — the darker the surround, the
             // less the picture has to fight to be the brightest thing in the
             // pane.
-            background: Theme.well;
+            background: root.hosted ? Theme.stage : Theme.well;
             clip: true;
 
-            property <length> pad: 16px;
+            property <length> pad: root.hosted && !root.full ? 8px : 16px;
             property <length> room-w: Math.max(1px, self.width - 2 * self.pad);
-            property <length> vertical-pad: Theme.host.active && !root.full
-                ? Math.min(30px, self.height * 0.14) : self.pad;
-            property <length> room-h: Math.max(1px, self.height - 2 * self.vertical-pad);
+            property <length> room-h: Math.max(1px, self.height - 2 * self.pad);
 
             // ── the view ──
             //
@@ -1452,8 +1547,139 @@ export component PreviewPane inherits Rectangle {
             }
         }
 
+        // 嵌入宿主窗口时的控制行：时间、跳到剪切点与播放、显示
+        if root.hosted: Rectangle {
+            vertical-stretch: 0;
+            height: 57px;
+            background: Theme.panel;
+
+            Rectangle {
+                y: 0;
+                height: 1px;
+                background: Theme.line;
+            }
+            Rectangle {
+                y: 1px;
+                height: 56px;
+
+                HorizontalLayout {
+                    x: 8px;
+                    width: self.preferred-width;
+                    spacing: 0px;
+                    alignment: start;
+                    VerticalLayout {
+                        alignment: center;
+                        NumberField {
+                            width: 84px;
+                            bare: true;
+                            value <=> root.shown-frames;
+                            minimum: 0;
+                            maximum: root.playhead-free ? 1000000000 : root.total-frames;
+                            step: 1;
+                            px-per-step: 3px;
+                            format(v) => {
+                                return Fmt.frames-timecode(v / root.frame-rate, root.frame-rate);
+                            }
+                            parse(text) => { return Fmt.parse-frames(text, root.frame-rate); }
+                            changed(v) => { root.seek(v / root.frame-rate); }
+                        }
+                    }
+                    if root.width >= (root.cropping ? 640px : 560px): Text {
+                        text: "/   " + Fmt.frames-timecode(root.duration, root.frame-rate);
+                        color: Theme.fg-muted;
+                        font-size: 12px;
+                        font-weight: 500;
+                        vertical-alignment: center;
+                    }
+                }
+                keys := HorizontalLayout {
+                    x: Math.max(0px, Math.min((parent.width - self.width) / 2, tools.x - self.width - 8px));
+                    width: self.preferred-width;
+                    spacing: 4px;
+                    alignment: center;
+                    if root.width >= 320px: TransportTool {
+                        glyph: Glyph.skip-back;
+                        label: I18n.t("shortcuts.prevEdit");
+                        enabled: !root.at-start;
+                        clicked => { root.previous-cut(); }
+                    }
+                    VerticalLayout {
+                        alignment: center;
+                        PlayButton {
+                            playing: root.playing;
+                            clicked => { root.play-toggled(); }
+                        }
+                    }
+                    if root.width >= 320px: TransportTool {
+                        glyph: Glyph.skip-forward;
+                        label: I18n.t("shortcuts.nextEdit");
+                        enabled: !root.at-end;
+                        clicked => { root.next-cut(); }
+                    }
+                }
+                tools := HorizontalLayout {
+                    x: parent.width - self.width - 12px;
+                    width: self.preferred-width;
+                    spacing: 4px;
+                    alignment: end;
+                    if root.cropping: VerticalLayout {
+                        alignment: center;
+                        Select {
+                            flat: true;
+                            snug: true;
+                            width: self.natural-width;
+                            current <=> root.crop-shape;
+                            options: [
+                                I18n.t("previewPane.cropFree"),
+                                I18n.t("previewPane.cropOriginal"),
+                                "16:9", "9:16", "1:1", "4:5", "4:3",
+                            ];
+                            changed(index) => { root.crop-shape-changed(index); }
+                        }
+                    }
+                    if root.cropping: TransportTool {
+                        glyph: Glyph.reset;
+                        label: I18n.t("phoneCommon.reset");
+                        clicked => { root.crop-reset(); }
+                    }
+                    if root.croppable || root.cropping: TransportTool {
+                        glyph: Glyph.crop;
+                        label: I18n.t("clipInspector.crop");
+                        checked: root.cropping;
+                        clicked => { root.crop-toggled(); }
+                    }
+                    TransportTool {
+                        glyph: Glyph.fit;
+                        label: I18n.t("previewPane.fitFramePane");
+                        enabled: !viewport.fitted;
+                        clicked => { viewport.fit(); }
+                    }
+                    if root.width >= 480px && !root.cropping: VerticalLayout {
+                        alignment: center;
+                        RatioPicker {
+                            named: true;
+                            widths: root.ratios-w;
+                            heights: root.ratios-h;
+                            names: root.ratio-names;
+                            frame-w: root.output-width;
+                            frame-h: root.output-height;
+                            current: root.ratio-index;
+                            changed(index) => { root.ratio-changed(index); }
+                        }
+                    }
+                    TransportTool {
+                        glyph: root.full ? Glyph.full-screen-exit : Glyph.full-screen;
+                        label: root.full
+                            ? I18n.t("previewPane.exitFullScreen")
+                            : I18n.t("previewPane.fullScreen");
+                        clicked => { root.full-toggled(); }
+                    }
+                }
+            }
+        }
+
         // ── the transport ────────────────────────────────────────────────
-        Rectangle {
+        if !root.hosted: Rectangle {
             height: 46px;
             background: Theme.panel;
 

@@ -6,6 +6,50 @@ use concat_host::session::Fold;
 
 use super::*;
 
+/// 嵌入模式的轨道头显示的内容，靠前的在混放时优先
+#[derive(Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub(super) enum LaneContent {
+    Video,
+    Overlay,
+    Audio,
+    Words,
+    Effect,
+    Empty,
+}
+
+impl LaneContent {
+    fn height(self) -> f32 {
+        match self {
+            Self::Video => 88.0,
+            Self::Overlay => 72.0,
+            Self::Audio | Self::Empty => 60.0,
+            Self::Words | Self::Effect => 44.0,
+        }
+    }
+
+    pub(super) fn glyph(self) -> Glyph {
+        match self {
+            Self::Video => Glyph::Film,
+            Self::Overlay => Glyph::Layers,
+            Self::Audio => Glyph::Music,
+            Self::Words => Glyph::TextMark,
+            Self::Effect => Glyph::Sparkle,
+            Self::Empty => Glyph::Rows,
+        }
+    }
+
+    pub(super) fn title(self) -> String {
+        match self {
+            Self::Video => t("common.video"),
+            Self::Overlay => t("host.overlay"),
+            Self::Audio => t("common.audio"),
+            Self::Words => t("common.text"),
+            Self::Effect => t("host.effect"),
+            Self::Empty => t("host.track"),
+        }
+    }
+}
+
 impl Studio {
     // ── reading the edit ──
 
@@ -257,6 +301,14 @@ impl Studio {
     /// thing on it, without the lanes having to be typed. An empty one takes
     /// the middle size.
     pub(super) fn lane_height(&self, lane: LaneId) -> f32 {
+        if self.embedded {
+            return match self.lane_size(&lane.to_string()) {
+                TrackSize::Small => 44.0,
+                TrackSize::Medium => 72.0,
+                TrackSize::Large => 108.0,
+                TrackSize::Auto => self.lane_content(lane).height(),
+            };
+        }
         match self.lane_size(&lane.to_string()) {
             TrackSize::Small => LANE_SMALL,
             TrackSize::Medium => LANE_MEDIUM,
@@ -279,6 +331,33 @@ impl Studio {
                 if tallest > 0.0 { tallest } else { LANE_MEDIUM }
             }
         }
+    }
+
+    /// 轨道上的内容，画面与声音优先于文字和效果。最下方有画面的轨道是视频轨道，
+    /// 其余有画面的是叠加轨道
+    pub(super) fn lane_content(&self, lane: LaneId) -> LaneContent {
+        let pictured = |lane| {
+            doc_view::on_lane(self.doc(), lane)
+                .any(|(_, item)| matches!(self.kind(item), Kind::Video | Kind::Image | Kind::Other))
+        };
+        if pictured(lane) {
+            let main = doc_view::lanes(self.doc())
+                .into_iter()
+                .find(|lane| pictured(*lane));
+            return if main == Some(lane) {
+                LaneContent::Video
+            } else {
+                LaneContent::Overlay
+            };
+        }
+        doc_view::on_lane(self.doc(), lane)
+            .map(|(_, item)| match self.kind(item) {
+                Kind::Audio | Kind::SoundLayer => LaneContent::Audio,
+                Kind::Text | Kind::Shape => LaneContent::Words,
+                _ => LaneContent::Effect,
+            })
+            .min()
+            .unwrap_or(LaneContent::Empty)
     }
 
     /// Every lane's height, top-most first.

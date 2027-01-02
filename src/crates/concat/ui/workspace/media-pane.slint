@@ -16,6 +16,8 @@ import { Select } from "../primitives/select.slint";
 import { Wave } from "../primitives/wave.slint";
 import { ContextMenu, MenuItemData } from "../primitives/context-menu.slint";
 import { SourcePreview } from "source-preview.slint";
+import { HostLink } from "../studio-bar.slint";
+import { MaterialTools, StudioRailRow, StudioTabs } from "studio-library.slint";
 import { Sounds, SoundList, VoiceList } from "audio-page.slint";
 import { CaptionsForm, CaptionsSheetData } from "../dialogs/captions.slint";
 import { Transcript, TranscriptPage } from "transcript-page.slint";
@@ -61,6 +63,8 @@ export struct MediaItemData {
     /// down, and the picture of the first that has one.
     folder: bool,
     count: int,
+    /// 已放进时间线
+    used: bool,
     /// Its name is being typed.
     renaming: bool,
 }
@@ -314,14 +318,14 @@ component ImportButton inherits Rectangle {
     property <length> bite-v: root.pitch-v / 2;
     property <brush> ground: (touch.has-hover && !root.busy) ? Theme.field : Theme.panel;
 
-    height: 36px;
-    border-width: 1px;
-    border-radius: self.height >= 36px ? Theme.r-card : self.height >= 30px ? Theme.r-md : Theme.r;
+    height: Theme.host.active ? 32px : 36px;
+    border-width: Theme.host.active ? 0px : 1px;
+    border-radius: Theme.host.active ? Theme.r-sm : self.height >= 36px ? Theme.r-card : self.height >= 30px ? Theme.r-md : Theme.r;
     border-color: Theme.host.active ? (touch.has-hover && !root.busy ? Theme.line-strong : Theme.button-line)
         : (touch.has-hover && !root.busy) ? Theme.accent : Theme.line-strong;
     background: !Theme.host.active ? root.ground
-        : root.busy ? Theme.button
-        : touch.pressed ? Theme.button-active : touch.has-hover ? Theme.button-hover : Theme.button;
+        : touch.pressed ? Theme.field-active
+        : touch.has-hover && !root.busy ? Theme.field : Theme.field.with-alpha(0.45);
     opacity: root.busy ? 0.4 : 1.0;
 
     animate background, border-color { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
@@ -340,7 +344,7 @@ component ImportButton inherits Rectangle {
             Icon {
                 glyph: root.glyph;
                 size: 14px;
-                tint: Theme.host.active ? Theme.accent : touch.has-hover ? Theme.fg : Theme.fg-muted;
+                tint: Theme.host.active || touch.has-hover ? Theme.fg : Theme.fg-muted;
             }
         }
 
@@ -403,8 +407,30 @@ component ImportButton inherits Rectangle {
 
 // ── one card ─────────────────────────────────────────────────────────────────
 
+/// 画面上的角标
+component CardMark inherits Rectangle {
+    in property <string> text;
+
+    width: words.preferred-width + 8px;
+    height: 16px;
+    border-radius: 4px;
+    background: #0000007a;
+
+    words := Text {
+        x: 4px;
+        height: parent.height;
+        text: root.text;
+        color: white;
+        font-size: 10px;
+        font-weight: 500;
+        vertical-alignment: center;
+    }
+}
+
 export component MediaCard inherits Rectangle {
     in property <MediaItemData> item;
+    /// 列表视图：画面在左，名称与时长在右
+    in property <bool> listed;
 
     /// Faded while it is in the air, so the ghost on the timeline reads as
     /// this card moved rather than as a second copy of it.
@@ -421,6 +447,7 @@ export component MediaCard inherits Rectangle {
     property <color> mark: root.item.kind == MediaKind.audio ? Theme.kind-audio
         : root.item.kind == MediaKind.image ? Theme.kind-image
         : Theme.kind-video;
+    property <bool> hosted: Theme.host.active;
     property <color> well: root.item.kind == MediaKind.audio ? Theme.kind-audio-well
         : root.item.kind == MediaKind.image ? Theme.kind-image-well
         : Theme.kind-video-well;
@@ -484,17 +511,25 @@ export component MediaCard inherits Rectangle {
                 root.activated();
             }
 
+            if root.listed: Rectangle {
+                border-radius: Theme.r-sm;
+                background: root.item.selected ? Theme.field.with-alpha(0.45)
+                    : card.has-hover ? Theme.field : Colors.transparent;
+            }
+
             thumb := Rectangle {
                 // aspect-video, and the card's height is derived from the same
                 // ratio, so the label lands exactly under it. y pinned: with only
                 // a height set, the default would centre the tile over the label.
-                y: 0;
-                height: root.width * 9 / 16;
-                border-radius: Theme.r;
+                x: root.listed ? 4px : 0px;
+                y: root.listed ? 4px : 0px;
+                width: root.listed ? 64px : root.width;
+                height: self.width * 9 / 16;
+                border-radius: root.hosted ? Theme.r-sm : Theme.r;
                 // The kind's darker hue as the ground, so a card whose artwork has
                 // not arrived is already colour-coded rather than a black hole.
-                background: root.well;
-                border-width: root.item.selected ? 2px : 1px;
+                background: root.hosted ? Theme.field : root.well;
+                border-width: root.item.selected ? 2px : root.hosted ? 0px : 1px;
                 border-color: root.item.selected ? Theme.accent
                     : card.has-hover ? Theme.line-strong
                     : Theme.line;
@@ -521,7 +556,7 @@ export component MediaCard inherits Rectangle {
                     width: parent.width;
                     height: parent.height;
                     commands: root.item.wave;
-                    tint: root.mark;
+                    tint: root.hosted ? Theme.host.sound-ink : root.mark;
                 }
 
                 // What everything else shows before its artwork exists. Large and
@@ -532,8 +567,8 @@ export component MediaCard inherits Rectangle {
                     x: (parent.width - self.width) / 2;
                     y: (parent.height - self.height) / 2;
                     glyph: root.badge;
-                    size: 26px;
-                    tint: root.mark.with-alpha(0.32);
+                    size: root.hosted ? 20px : 26px;
+                    tint: root.hosted ? Theme.fg-dim : root.mark.with-alpha(0.32);
                 }
 
                 // No corner kind badge, on purpose: the artwork already says
@@ -543,7 +578,7 @@ export component MediaCard inherits Rectangle {
 
                 // Duration, bottom right, on its own scrim because what is behind
                 // it is a video frame and cannot be relied on for contrast.
-                Rectangle {
+                if !root.hosted: Rectangle {
                     x: parent.width - self.width - 4px;
                     y: parent.height - self.height - 4px;
                     width: stamp.width + 7px;
@@ -561,6 +596,17 @@ export component MediaCard inherits Rectangle {
                         font-family: Theme.font-technical;
                         font-size: Theme.fs-xs;
                     }
+                }
+
+                if root.hosted && !root.listed && root.item.kind != MediaKind.image: CardMark {
+                    x: parent.width - self.width - 4px;
+                    y: parent.height - self.height - 4px;
+                    text: Fmt.minutes(root.item.duration);
+                }
+                if root.hosted && !root.listed && root.item.used: CardMark {
+                    x: 4px;
+                    y: 4px;
+                    text: I18n.t("host.used");
                 }
 
                 // The card that is playing, or on the monitor: how far it has
@@ -592,7 +638,7 @@ export component MediaCard inherits Rectangle {
 
                 // Hover-only: a permanent delete button on every card in a
                 // full bin is one bin's worth of invitations to lose work.
-                if card.has-hover: Rectangle {
+                if card.has-hover && !root.listed: Rectangle {
                     x: parent.width - self.width - 4px;
                     y: 4px;
                     width: 18px;
@@ -617,10 +663,20 @@ export component MediaCard inherits Rectangle {
                 }
             }
 
+            if root.listed: Text {
+                x: parent.width - self.width - 8px;
+                height: parent.height;
+                text: (root.item.used ? I18n.t("host.used") + "   " : "")
+                    + (root.item.kind == MediaKind.image ? "" : Fmt.minutes(root.item.duration));
+                color: Theme.fg-dim;
+                font-size: Theme.fs-xs;
+                vertical-alignment: center;
+            }
             Text {
-                y: thumb.height + 4px;
-                width: root.width;
-                height: 14px;
+                x: root.listed ? 76px : root.hosted ? 2px : 0px;
+                y: root.listed ? 0px : thumb.height + 4px;
+                width: root.listed ? Math.max(0px, root.width - 172px) : root.width - 2 * self.x;
+                height: root.listed ? root.height : root.hosted ? 16px : 14px;
                 text: root.item.name;
                 color: root.item.selected ? Theme.fg : Theme.fg-muted;
                 font-size: Theme.fs-sm;
@@ -647,6 +703,12 @@ export component MediaCard inherits Rectangle {
 /// is, and takes what is dropped on it.
 component FolderCard inherits Rectangle {
     in property <MediaItemData> item;
+    /// 列表视图：画面在左，名称在右
+    in property <bool> listed;
+    property <length> art-x: root.listed ? 4px : 0px;
+    property <length> art-y: root.listed ? 4px : 0px;
+    property <length> art-w: root.listed ? 64px : root.width;
+    property <length> name-x: root.listed ? 76px : Theme.host.active ? 2px : 0px;
 
     callback clicked(toggle: bool, range: bool);
     /// double click: open it
@@ -688,10 +750,15 @@ component FolderCard inherits Rectangle {
             double-clicked => { root.activated(); }
 
             // The tab, behind the tile and standing out over it.
+            if root.listed: Rectangle {
+                border-radius: Theme.r-sm;
+                background: root.lit ? Theme.field.with-alpha(0.45)
+                    : card.has-hover ? Theme.field : Colors.transparent;
+            }
             Rectangle {
-                x: 0;
-                y: 0;
-                width: parent.width * 0.42;
+                x: root.art-x;
+                y: root.art-y;
+                width: root.art-w * 0.42;
                 height: 16px;
                 border-radius: Theme.r-sm;
                 background: root.lit ? Theme.accent
@@ -699,8 +766,10 @@ component FolderCard inherits Rectangle {
             }
 
             tile := Rectangle {
-                y: 7px;
-                height: root.width * 9 / 16 - 7px;
+                x: root.art-x;
+                y: root.art-y + 7px;
+                width: root.art-w;
+                height: root.art-w * 9 / 16 - 7px;
                 border-radius: Theme.r;
                 background: landing.has-drag ? Theme.accent-soft : Theme.field;
                 border-width: root.lit ? 2px : 1px;
@@ -753,9 +822,10 @@ component FolderCard inherits Rectangle {
             }
 
             if !root.item.renaming: Text {
-                y: root.width * 9 / 16 + 4px;
-                width: root.width;
-                height: 14px;
+                x: root.name-x;
+                y: root.listed ? 0px : root.width * 9 / 16 + 4px;
+                width: root.width - root.name-x - (root.listed ? 8px : root.name-x);
+                height: root.listed ? root.height : Theme.host.active ? 16px : 14px;
                 text: root.item.name;
                 color: root.item.selected ? Theme.fg : Theme.fg-muted;
                 font-size: Theme.fs-sm;
@@ -784,7 +854,9 @@ component FolderCard inherits Rectangle {
     }
 
     if root.item.renaming: Rectangle {
-        y: root.width * 9 / 16 + 1px;
+        x: root.listed ? 72px : 0px;
+        y: root.listed ? (root.height - self.height) / 2 : root.width * 9 / 16 + 1px;
+        width: root.width - self.x;
         height: 18px;
         border-radius: Theme.r-xs;
         background: Theme.well;
@@ -879,6 +951,7 @@ component Crumb inherits Rectangle {
 // at compile time, which a model cannot do.
 component MediaGrid inherits Rectangle {
     in property <[MediaItemData]> items;
+    in property <bool> listed;
     /// A floor under the grid's own height, so the empty page below the last
     /// row still belongs to it.
     ///
@@ -926,14 +999,15 @@ component MediaGrid inherits Rectangle {
     callback band-selected(columns: int, from-col: int, to-col: int,
         from-row: int, to-row: int, additive: bool);
 
-    property <length> gap: 8px;
+    property <length> gap: root.listed ? 2px : 8px;
     property <length> min-card: 88px;
 
-    property <int> cols: Math.max(1,
+    property <int> cols: root.listed ? 1 : Math.max(1,
         Math.floor((root.width + root.gap) / (root.min-card + root.gap)));
     property <length> card-w: (root.width - (root.cols - 1) * root.gap) / root.cols;
     /// thumbnail + the 4px gap + one line of label
-    property <length> card-h: root.card-w * 9 / 16 + 4px + 14px;
+    property <length> card-h: root.listed ? 44px
+        : root.card-w * 9 / 16 + 4px + (Theme.host.active ? 17px : 14px);
     property <int> rows: Math.ceil(root.items.length / root.cols);
     /// One card and the gutter after it — what a column, or a row, advances by.
     property <length> col-pitch: root.card-w + root.gap;
@@ -1048,6 +1122,7 @@ component MediaGrid inherits Rectangle {
         if !entry.folder: MediaCard {
             width: cell.width;
             height: cell.height;
+            listed: root.listed;
             item: entry;
 
             clicked(toggle, range) => { root.clicked(entry.id, toggle, range); }
@@ -1058,6 +1133,7 @@ component MediaGrid inherits Rectangle {
         if entry.folder: FolderCard {
             width: cell.width;
             height: cell.height;
+            listed: root.listed;
             item: entry;
 
             clicked(toggle, range) => { root.clicked(entry.id, toggle, range); }
@@ -1538,7 +1614,7 @@ export component ShelfSearch inherits HorizontalLayout {
 
     // A little over a standard control: the field leads the page, and the
     // square beside it would be cramped at 28px.
-    property <length> field-height: Theme.h + 6px;
+    property <length> field-height: Theme.host.active ? 32px : Theme.h + 6px;
 
     padding-bottom: 8px;
     spacing: 6px;
@@ -1823,6 +1899,9 @@ export component MediaPane inherits Rectangle {
     in property <CaptionsSheetData> captions;
     in property <[string]> caption-models;
     in property <[string]> caption-languages;
+    /// 翻到文字稿页
+    in property <int> transcript-jump-token;
+    changed transcript-jump-token => { root.tab = 10; }
     /// See Editor.captions-jump-token: turn to the Captions page.
     in property <int> captions-jump-token;
     changed captions-jump-token => {
@@ -1938,6 +2017,13 @@ export component MediaPane inherits Rectangle {
     callback pane-removed();
 
     property <int> tab;
+    property <bool> hosted: Theme.host.active;
+    /// 各页内容与面板边的距离
+    property <length> edge: root.hosted ? 12px : 8px;
+    /// 顶部页签对应的页
+    property <int> group: root.tab == 8 ? 1 : root.tab == 1 || root.tab == 2 ? 2
+        : root.tab == 9 || root.tab == 10 ? 3 : root.tab == 3 ? 4
+        : root.tab == 4 || root.tab == 5 ? 5 : root.tab == 7 ? 6 : 0;
     /// The Audio page is up, or not: a drop of sound files on the window
     /// goes into the library while it is.
     changed tab => {
@@ -1956,7 +2042,7 @@ export component MediaPane inherits Rectangle {
     property <int> effects-shelf: root.audio-shelf ? 2 : 1;
 
     /// The rail of pages. As wide as "Transitions" needs.
-    property <length> rail-w: Theme.host.active && !root.named ? 46px : 68px;
+    property <length> rail-w: root.hosted ? 90px : 68px;
     /// What each of the eleven items gets of the rail's height: roomy where
     /// there is room, names kept as long as they fit, then the marks alone,
     /// and only then does the rail scroll.
@@ -1978,9 +2064,8 @@ export component MediaPane inherits Rectangle {
         : root.tab == 7 ? I18n.t("mediaPane.adjustments")
         : I18n.t("mediaPane.templates");
     /// The page has categories to choose among.
-    property <bool> empty-bin: Theme.host.active && root.tab == 0 && !root.in-folder
-        && root.filter == MediaFilter.all && root.count-all == 0 && root.items.length == 0;
-    property <bool> has-chips: (root.tab == 0 && !root.empty-bin) || root.tab == 8 || root.tab == 1
+    property <bool> has-chips: root.hosted ? root.tab == 4 || root.tab == 5
+        : root.tab == 0 || root.tab == 8 || root.tab == 1
         || root.tab == 3 || root.tab == 4 || root.tab == 5 || root.tab == 7;
 
     // The catalogues. The ids are written into project files, so they are
@@ -2002,7 +2087,7 @@ export component MediaPane inherits Rectangle {
 
             // Every page the library has, always in sight. A page's number
             // is the order it was made in, not its place here.
-            PaneScroll {
+            if !root.hosted: PaneScroll {
                 x: 0;
                 y: 0;
                 width: root.rail-w;
@@ -2101,21 +2186,184 @@ export component MediaPane inherits Rectangle {
                     }
                 }
             }
+            if root.hosted: StudioTabs {
+                x: 0;
+                y: 0;
+                width: parent.width;
+                current: root.group;
+                picked(index) => {
+                    root.tab = index == 1 ? 8 : index == 2 ? 1 : index == 3 ? 9
+                        : index == 4 ? 3 : index == 5 ? 4 : index == 6 ? 7 : 0;
+                }
+            }
+            if root.hosted: PaneScroll {
+                x: 0;
+                y: 49px;
+                width: root.rail-w;
+                height: parent.height - 49px;
+
+                VerticalLayout {
+                    padding: 8px;
+                    if root.group == 0: VerticalLayout {
+                        spacing: 4px;
+                        StudioRailRow {
+                            text: I18n.t("common.all");
+                            current: root.tab == 0 && root.filter == MediaFilter.all;
+                            clicked => { root.tab = 0; root.narrow(MediaFilter.all); }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("common.video");
+                            current: root.tab == 0 && root.filter == MediaFilter.video;
+                            clicked => { root.tab = 0; root.narrow(MediaFilter.video); }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("common.audio");
+                            current: root.tab == 0 && root.filter == MediaFilter.audio;
+                            clicked => { root.tab = 0; root.narrow(MediaFilter.audio); }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("mediaPane.images");
+                            current: root.tab == 0 && root.filter == MediaFilter.images;
+                            clicked => { root.tab = 0; root.narrow(MediaFilter.images); }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("host.speech");
+                            current: root.tab == 0 && root.filter == MediaFilter.speech;
+                            clicked => { root.tab = 0; root.narrow(MediaFilter.speech); }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("host.processed");
+                            current: root.tab == 0 && root.filter == MediaFilter.processed;
+                            clicked => { root.tab = 0; root.narrow(MediaFilter.processed); }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("mediaPane.templates");
+                            current: root.tab == 6;
+                            clicked => { root.tab = 6; }
+                        }
+                    }
+                    if root.group == 1: VerticalLayout {
+                        spacing: 4px;
+                        StudioRailRow {
+                            text: I18n.t("host.mine");
+                            current: root.audio-category == 0;
+                            clicked => { root.audio-category = 0; }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("host.sounds");
+                            current: root.audio-category == 10;
+                            clicked => { root.audio-category = 10; }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("host.styles");
+                            current: root.audio-category == 11;
+                            clicked => { root.audio-category = 11; }
+                        }
+                    }
+                    if root.group == 2: VerticalLayout {
+                        spacing: 4px;
+                        StudioRailRow {
+                            text: I18n.t("common.all");
+                            current: root.tab == 1 && Library.view(4).group == -1;
+                            clicked => {
+                                root.tab = 1;
+                                Library.group-changed(4, -1);
+                            }
+                        }
+                        for name[index] in TextShelf.groups: StudioRailRow {
+                            text: name;
+                            current: root.tab == 1 && Library.view(4).group == index;
+                            clicked => {
+                                root.tab = 1;
+                                Library.group-changed(4, index);
+                            }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("mediaPane.stickers");
+                            current: root.tab == 2;
+                            clicked => { root.tab = 2; }
+                        }
+                    }
+                    if root.group == 3: VerticalLayout {
+                        spacing: 4px;
+                        StudioRailRow {
+                            text: I18n.t("captions.captions");
+                            current: root.tab == 9;
+                            clicked => { root.tab = 9; }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("transcript.transcript");
+                            current: root.tab == 10;
+                            clicked => { root.tab = 10; }
+                        }
+                    }
+                    if root.group == 4: VerticalLayout {
+                        spacing: 4px;
+                        StudioRailRow {
+                            text: I18n.t("common.all");
+                            current: root.tab == 3 && Library.view(3).group == -1;
+                            clicked => {
+                                root.tab = 3;
+                                Library.group-changed(3, -1);
+                            }
+                        }
+                        for name[index] in root.transition-groups: StudioRailRow {
+                            text: name;
+                            current: root.tab == 3 && Library.view(3).group == index;
+                            clicked => {
+                                root.tab = 3;
+                                Library.group-changed(3, index);
+                            }
+                        }
+                    }
+                    if root.group == 5: VerticalLayout {
+                        spacing: 4px;
+                        StudioRailRow {
+                            text: I18n.t("host.pictureEffects");
+                            current: root.tab == 4 && !root.audio-shelf;
+                            clicked => { root.tab = 4; root.audio-shelf = false; }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("host.soundEffects");
+                            current: root.tab == 4 && root.audio-shelf;
+                            clicked => { root.tab = 4; root.audio-shelf = true; }
+                        }
+                        StudioRailRow {
+                            text: I18n.t("mediaPane.filters");
+                            current: root.tab == 5;
+                            clicked => { root.tab = 5; }
+                        }
+                    }
+                    if root.group == 6: VerticalLayout {
+                        spacing: 4px;
+                        StudioRailRow {
+                            text: I18n.t("host.layer");
+                            current: root.adjustments-category == 0;
+                            clicked => { root.adjustments-category = 0; }
+                        }
+                        StudioRailRow {
+                            text: "LUT";
+                            current: root.adjustments-category == 1;
+                            clicked => { root.adjustments-category = 1; }
+                        }
+                    }
+                }
+            }
             Rectangle {
                 x: root.rail-w;
-                y: 0;
+                y: root.hosted ? 49px : 0px;
                 width: 1px;
-                height: parent.height;
+                height: parent.height - self.y;
                 background: Theme.line;
             }
 
             page := VerticalLayout {
                 x: root.rail-w + 1px;
-                y: 0;
+                y: root.hosted ? 49px : 0px;
                 width: Math.max(0px, parent.width - root.rail-w - 1px);
-                height: parent.height;
+                height: parent.height - self.y;
 
-                PaneHeader {
+                if !root.hosted: PaneHeader {
                     title: root.page-title;
 
                     // Which view the pane is, a different question from
@@ -2141,9 +2389,9 @@ export component MediaPane inherits Rectangle {
                 // The categories stay put while the cards scroll under them.
                 if root.has-chips: VerticalLayout {
                     vertical-stretch: 0;
-                    padding-left: 8px;
-                    padding-right: 8px;
-                    padding-top: 8px;
+                    padding-left: root.edge;
+                    padding-right: root.edge;
+                    padding-top: root.edge;
                     spacing: 8px;
 
                     if root.tab == 0: Chips {
@@ -2180,7 +2428,7 @@ export component MediaPane inherits Rectangle {
                     }
                     // The picture's effects or the sound's, then the shelves
                     // of the one picked.
-                    if root.tab == 4: SegmentedControl {
+                    if root.tab == 4 && !root.hosted: SegmentedControl {
                         tabs: true;
                         options: [I18n.t("mediaPane.videoEffects"), I18n.t("mediaPane.audioEffects")];
                         current: root.audio-shelf ? 1 : 0;
@@ -2224,71 +2472,25 @@ export component MediaPane inherits Rectangle {
                     }
                 }
 
+                if root.hosted && root.tab == 0: VerticalLayout {
+                    vertical-stretch: 0;
+                    padding: root.edge;
+                    padding-bottom: 16px;
+                    MaterialTools {
+                        importing: root.importing;
+                        import-media => { root.import-media(); }
+                        sorted(index) => { root.sort-changed(index); }
+                    }
+                }
+
                 if root.tab != 10: pages := PaneScroll {
                     min-height: 0px;
                     preferred-height: 0px;
                     vertical-stretch: 1;
 
-                    if root.empty-bin: VerticalLayout {
-                        padding: 12px;
-                        spacing: 10px;
-
-                        Rectangle {
-                            height: Math.max(132px, Math.min(208px, pages.height - 74px));
-                            border-radius: Theme.r-lg;
-                            border-width: 1px;
-                            border-color: import-touch.has-hover ? Theme.accent : Theme.line;
-                            background: import-touch.has-hover ? Theme.accent-soft : Theme.well;
-                            accessible-role: button;
-                            accessible-label: I18n.t("mediaPane.import");
-                            accessible-action-default => { if (!root.importing) { root.import-media(); } }
-                            animate background, border-color { duration: 120ms; }
-
-                            VerticalLayout {
-                                padding: 10px;
-                                spacing: 8px;
-                                alignment: center;
-                                HorizontalLayout {
-                                    alignment: center;
-                                    Icon {
-                                        glyph: Glyph.import;
-                                        size: 24px;
-                                        tint: Theme.accent;
-                                    }
-                                }
-                                Text {
-                                    text: root.importing ? I18n.t("mediaPane.importing") : I18n.t("mediaPane.import");
-                                    font-size: Theme.fs;
-                                    font-weight: Theme.weight-title;
-                                    color: Theme.fg;
-                                    horizontal-alignment: center;
-                                    overflow: elide;
-                                }
-                                Text {
-                                    text: I18n.host-import-hint;
-                                    font-size: Theme.fs-sm;
-                                    color: Theme.fg-muted;
-                                    wrap: word-wrap;
-                                    horizontal-alignment: center;
-                                }
-                            }
-                            import-touch := TouchArea {
-                                enabled: !root.importing;
-                                mouse-cursor: pointer;
-                                clicked => { root.import-media(); }
-                            }
-                        }
-                        ImportButton {
-                            height: 32px;
-                            glyph: Glyph.folder-plus;
-                            label: I18n.t("mediaBin.newFolder");
-                            clicked => { root.folder-new(); }
-                        }
-                    }
-
-                    if root.tab == 0 && !root.empty-bin: HorizontalLayout {
-                        padding: 8px;
-                        spacing: Theme.host.active ? 4px : 8px;
+                    if root.tab == 0 && !root.hosted: HorizontalLayout {
+                        padding: root.edge;
+                        spacing: 8px;
                         // Import holds the left edge at the width its own word
                         // needs; sort and filter are pushed against the right by
                         // the gap between, which is the only part of the row with
@@ -2299,7 +2501,6 @@ export component MediaPane inherits Rectangle {
                             // rows that failed to line up.
                             height: Theme.h;
                             horizontal-stretch: 0;
-                            compact: Theme.host.active && root.width - root.rail-w < 210px;
                             busy: root.importing;
                             clicked => { root.import-media(); }
                         }
@@ -2364,8 +2565,8 @@ export component MediaPane inherits Rectangle {
                     // Only worth a row when a multiple selection exists — one
                     // selected card is deleted from the card itself.
                     if root.tab == 0 && root.selected-count > 1: HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
+                        padding-left: root.edge;
+                        padding-right: root.edge;
                         padding-bottom: 8px;
 
                         Rectangle {
@@ -2414,9 +2615,11 @@ export component MediaPane inherits Rectangle {
                         }
                     }
 
-                    if root.tab == 0 && !root.empty-bin && root.items.length == 0: Empty {
+                    if root.tab == 0 && root.items.length == 0: Empty {
                         glyph: Glyph.import;
-                        text: root.filter == MediaFilter.speech
+                        text: root.hosted && HostLink.query != ""
+                            ? I18n.t("host.noMatch")
+                            : root.filter == MediaFilter.speech
                             ? I18n.t("mediaPane.nothingReadAloudYet")
                             : root.filter == MediaFilter.processed
                             ? I18n.t("mediaPane.nothingRenderedYetRight")
@@ -2424,15 +2627,17 @@ export component MediaPane inherits Rectangle {
                             ? I18n.t("mediaBin.emptyFolder")
                             : root.count-all > 0
                             ? I18n.t("mediaPane.nothingKindProject")
+                            : root.hosted ? I18n.host-import-hint
                             : I18n.t("mediaPane.dropToImport");
                     }
 
                     if root.tab == 0 && root.items.length > 0: HorizontalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
+                        padding-left: root.edge;
+                        padding-right: root.edge;
                         padding-bottom: 8px;
 
                         MediaGrid {
+                            listed: root.hosted && HostLink.listed;
                             horizontal-stretch: 1;
                             items: root.items;
                             // Whatever the page has left after the rows above it:
@@ -2441,7 +2646,7 @@ export component MediaPane inherits Rectangle {
                             // Counted rather than measured, because reading a
                             // sibling's laid-out height from inside the layout
                             // that assigns it is a binding loop waiting to happen.
-                            page-floor: Math.max(0px, pages.height - 52px
+                            page-floor: Math.max(0px, pages.height - (root.hosted ? 8px : 52px)
                                 - (root.in-folder ? 30px : 0px)
                                 - (root.selected-count > 1 ? 36px : 0px) - 8px);
 
@@ -2468,7 +2673,7 @@ export component MediaPane inherits Rectangle {
                     // projects. The import is the page's head, and its rows
                     // are the sounds, newest first.
                     if root.tab == 8 && root.audio-category == 0: VerticalLayout {
-                        padding: 8px;
+                        padding: root.edge;
                         spacing: 8px;
 
                         ImportButton {
@@ -2491,7 +2696,7 @@ export component MediaPane inherits Rectangle {
                     // speakers, or the styles; a click opens Text to speech
                     // on one.
                     if root.tab == 8 && root.audio-category >= 10: VerticalLayout {
-                        padding: 8px;
+                        padding: root.edge;
                         spacing: 8px;
 
                         if root.audio-category == 10: Text {
@@ -2546,7 +2751,7 @@ export component MediaPane inherits Rectangle {
                         }
                     }
                     if root.tab == 1: VerticalLayout {
-                        padding: 8px;
+                        padding: root.edge;
 
                         ShelfSearch {
                             shelf: 4;
@@ -2567,7 +2772,7 @@ export component MediaPane inherits Rectangle {
                     // The figures. Each card is one shape, placed at the
                     // playhead on a click or dragged onto a lane.
                     if root.tab == 2: HorizontalLayout {
-                        padding: 8px;
+                        padding: root.edge;
 
                         ShapeGrid {
                             horizontal-stretch: 1;
@@ -2576,7 +2781,7 @@ export component MediaPane inherits Rectangle {
                     }
 
                     if root.tab == 3: VerticalLayout {
-                        padding: 8px;
+                        padding: root.edge;
 
                         ShelfSearch {
                             shelf: 3;
@@ -2596,7 +2801,7 @@ export component MediaPane inherits Rectangle {
                     }
 
                     if root.tab == 4: VerticalLayout {
-                        padding: 8px;
+                        padding: root.edge;
 
                         // A package folder written while the app runs - the
                         // user's own effect, or one shared with them - is read
@@ -2646,7 +2851,7 @@ export component MediaPane inherits Rectangle {
                     }
 
                     if root.tab == 5: VerticalLayout {
-                        padding: 8px;
+                        padding: root.edge;
 
                         // A filter is a layer over a span of the timeline,
                         // dragged onto the lanes like a piece of media - the
@@ -2675,7 +2880,7 @@ export component MediaPane inherits Rectangle {
                     // The adjustment layer: a look built by hand, over a span of
                     // the timeline, treating everything beneath it.
                     if root.tab == 7 && root.adjustments-category == 0: VerticalLayout {
-                        padding: 8px;
+                        padding: root.edge;
                         spacing: 8px;
 
                         Text {
@@ -2695,7 +2900,7 @@ export component MediaPane inherits Rectangle {
                     // goes on, and a drag lays it on the lanes as a layer -
                     // the payload says so.
                     if root.tab == 7 && root.adjustments-category == 1: VerticalLayout {
-                        padding: 8px;
+                        padding: root.edge;
                         spacing: 8px;
 
                         ImportButton {
@@ -2726,7 +2931,7 @@ export component MediaPane inherits Rectangle {
 
                     // Templates: save a project or start a new one from a saved template.
                     if root.tab == 6: HorizontalLayout {
-                        padding: 8px;
+                        padding: root.edge;
 
                         ImportButton {
                             label: I18n.t("mediaPane.saveProjectTemplate");
@@ -2736,8 +2941,8 @@ export component MediaPane inherits Rectangle {
                     }
 
                     if root.tab == 6 && root.templates.length > 0: VerticalLayout {
-                        padding-left: 8px;
-                        padding-right: 8px;
+                        padding-left: root.edge;
+                        padding-right: root.edge;
                         spacing: 8px;
 
                         for template in root.templates: Rectangle {

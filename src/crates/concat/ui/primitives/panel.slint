@@ -96,11 +96,13 @@ export component SectionHeader inherits Rectangle {
     callback switched(on: bool);
 
     height: 36px;
+    // 嵌入模式的标题与面板同底色，箭头在标题左侧
     // A step up from the panel, so a column of sections reads as a stack of
     // labelled drawers rather than one long form - the same lift a dialog's
     // collapsible group has, and the same answer to the pointer when the
     // header is one that opens.
-    background: root.collapsible && head.has-hover ? Theme.field : Theme.raised;
+    background: Theme.host.active ? (root.collapsible && head.has-hover ? Theme.field.with-alpha(0.45) : Colors.transparent)
+        : root.collapsible && head.has-hover ? Theme.field : Theme.raised;
 
     animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
@@ -118,6 +120,15 @@ export component SectionHeader inherits Rectangle {
         padding-left: Theme.pad;
         padding-right: Theme.pad;
         spacing: 8px;
+
+        if Theme.host.active && root.collapsible: VerticalLayout {
+            alignment: center;
+            Icon {
+                glyph: root.open ? Glyph.chevron-down : Glyph.chevron-right;
+                size: 16px;
+                tint: Theme.fg-muted;
+            }
+        }
 
         if root.switchable: VerticalLayout {
             alignment: center;
@@ -149,12 +160,12 @@ export component SectionHeader inherits Rectangle {
         Text {
             text: root.title;
             color: Theme.fg;
-            font-size: Theme.fs-lg;
-            font-weight: Theme.weight-title;
+            font-size: Theme.host.active ? Theme.fs : Theme.fs-lg;
+            font-weight: Theme.host.active ? 600 : Theme.weight-title;
             vertical-alignment: center;
         }
 
-        if root.collapsible: VerticalLayout {
+        if !Theme.host.active && root.collapsible: VerticalLayout {
             alignment: center;
             Icon {
                 glyph: root.open ? Glyph.chevron-down : Glyph.chevron-right;
@@ -269,7 +280,7 @@ export component IconButton inherits Rectangle {
         : root.accent ? (root.lit ? Theme.accent-hover : Theme.accent)
         : root.lit ? Theme.fg-hot
         : root.idle;
-    property <length> side: 26px;
+    in property <length> side: 26px;
     property <bool> ring;
 
     // Fixed across, free along. A Slint layout start-aligns a fixed-size child

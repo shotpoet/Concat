@@ -1,0 +1,328 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// 嵌入宿主窗口时的顶栏：返回、居中标题、导出、智能工具与剪辑选项
+
+import { I18n } from "i18n.slint";
+import { Theme } from "theme/theme.slint";
+import { Glyph, Icon } from "icons.slint";
+import { Tip } from "primitives/tooltip.slint";
+
+export struct HostBar {
+    standalone: bool,
+    import-hint: string,
+    timeline-hint: string,
+    back: string,
+    media: string,
+    publish: string,
+    saving: string,
+    progress: string,
+}
+
+// 宿主提供的文案与素材入口，面板也从这里读取
+export global HostLink {
+    in-out property <HostBar> bar;
+    callback media();
+    // 素材页的查找、排序与视图
+    in-out property <string> query;
+    in-out property <int> sort;
+    in-out property <bool> listed;
+    callback search(words: string);
+}
+
+// 菜单编号：0 至 3 为独立窗口的菜单
+global StudioMenu {
+    out property <int> options: 4;
+    out property <int> tools: 5;
+}
+
+component BarButton inherits Rectangle {
+    in property <Glyph> glyph;
+    in property <string> label;
+    in property <bool> framed;
+    in property <bool> current;
+    in property <float> weight: 1.5;
+
+    callback clicked();
+
+    width: 40px;
+    height: 40px;
+    border-radius: Theme.r-card;
+    border-width: root.framed ? 1px : 0px;
+    border-color: touch.has-hover ? Theme.line-strong : Theme.line;
+    background: touch.pressed ? Theme.field-active
+        : (root.current || touch.has-hover) ? Theme.field
+        : root.framed ? Theme.panel : Colors.transparent;
+    animate background, border-color { duration: 160ms; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        glyph: root.glyph;
+        size: 24px;
+        weight: root.weight;
+        tint: Theme.fg;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+    Tip {
+        text: root.label;
+        active: touch.has-hover;
+    }
+}
+
+component BarAction inherits Rectangle {
+    in property <Glyph> glyph;
+    in property <string> label;
+    in property <bool> primary;
+
+    callback clicked();
+
+    width: caption.preferred-width + 46px;
+    height: 32px;
+    border-radius: Theme.r-sm;
+    border-width: root.primary ? 0px : 1px;
+    border-color: touch.has-hover ? Theme.line-strong : Theme.line;
+    background: root.primary
+        ? (touch.pressed ? Theme.accent-active : touch.has-hover ? Theme.accent-hover : Theme.accent)
+        : touch.pressed ? Theme.field-active : touch.has-hover ? Theme.field : Theme.panel;
+    animate background, border-color { duration: 160ms; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.label;
+    accessible-action-default => { root.clicked(); }
+
+    Icon {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        glyph: root.glyph;
+        size: 20px;
+        weight: 1.3;
+        tint: root.primary ? Theme.on-accent : Theme.fg;
+    }
+    caption := Text {
+        x: 34px;
+        height: parent.height;
+        text: root.label;
+        wrap: no-wrap;
+        color: root.primary ? Theme.on-accent : Theme.fg;
+        font-size: Theme.fs-lg;
+        font-weight: Theme.weight-title;
+        vertical-alignment: center;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component WindowButton inherits Rectangle {
+    in property <Glyph> glyph;
+    in property <bool> danger;
+    in property <bool> enabled: true;
+
+    callback clicked();
+
+    width: 46px;
+    height: 32px;
+    opacity: root.enabled ? 1.0 : 0.4;
+    background: touch.has-hover ? (root.danger ? Theme.danger : Theme.field) : Colors.transparent;
+
+    Icon {
+        x: (parent.width - self.width) / 2;
+        y: (parent.height - self.height) / 2;
+        glyph: root.glyph;
+        size: 12px;
+        weight: 1.6;
+        tint: touch.has-hover ? (root.danger ? Theme.on-scrim : Theme.fg) : Theme.fg-muted;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component StudioBar inherits Rectangle {
+    in property <HostBar> host;
+    in property <string> project-name;
+    in property <bool> saving;
+    in property <bool> macos;
+    /// 有弹窗盖住工作区，只留窗口按钮与拖动
+    in property <bool> covered;
+    /// 当前打开的菜单，没有时为 -1
+    in property <int> menu: -1;
+    in property <int> keyboard-token;
+
+    in property <bool> own-buttons;
+    in property <bool> minimize-enabled: true;
+    in property <bool> maximize-enabled: true;
+    in property <bool> can-close: true;
+    in property <bool> maximized;
+
+    callback navigate-back();
+    callback export-clicked();
+    callback publish();
+    callback menu-opened(index: int, end-x: length, keyboard: bool);
+    callback begin-drag();
+    callback toggle-maximize();
+    callback minimize();
+    callback close();
+
+    height: Theme.bar-h;
+    background: Theme.page;
+
+    property <bool> drag-armed;
+    property <length> press-x;
+    property <length> press-y;
+    property <length> lead: root.macos ? 84px : 12px;
+    // 标题左右让出同样的宽度，保持居中
+    property <length> side: Math.max(root.lead + 52px, trail.width + 12px);
+
+    TouchArea {
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.drag-armed = true;
+                root.press-x = self.mouse-x;
+                root.press-y = self.mouse-y;
+            } else if (event.kind == PointerEventKind.up || event.kind == PointerEventKind.cancel) {
+                root.drag-armed = false;
+            }
+        }
+        moved => {
+            if (root.drag-armed && self.pressed
+                && (Math.abs(self.mouse-x - root.press-x) > 4px
+                    || Math.abs(self.mouse-y - root.press-y) > 4px)) {
+                root.drag-armed = false;
+                root.begin-drag();
+            }
+        }
+        double-clicked => {
+            root.drag-armed = false;
+            if (root.maximize-enabled) { root.toggle-maximize(); }
+        }
+    }
+
+    HorizontalLayout {
+        x: root.side;
+        width: Math.max(0px, root.width - 2 * root.side);
+        height: parent.height;
+        alignment: center;
+
+        Text {
+            text: I18n.t1("host.heading", root.project-name);
+            color: Theme.fg;
+            font-size: 18px;
+            font-weight: 600;
+            vertical-alignment: center;
+            overflow: elide;
+            wrap: no-wrap;
+        }
+        if root.saving: Text {
+            width: self.preferred-width + 10px;
+            text: root.host.saving;
+            color: Theme.fg-muted;
+            font-size: Theme.fs-sm;
+            horizontal-alignment: right;
+            vertical-alignment: center;
+            wrap: no-wrap;
+        }
+    }
+
+    if !root.covered: BarButton {
+        x: root.lead;
+        y: (parent.height - self.height) / 2;
+        glyph: Glyph.chevron-left;
+        label: root.host.back;
+        framed: true;
+        clicked => { root.navigate-back(); }
+    }
+
+    trail := HorizontalLayout {
+        x: parent.width - self.width;
+        y: 0;
+        width: self.preferred-width;
+        height: parent.height;
+        padding-right: root.own-buttons ? 0px : 12px;
+
+        if !root.covered: VerticalLayout {
+            alignment: center;
+            BarAction {
+                glyph: Glyph.export;
+                label: I18n.t("common.export");
+                clicked => { root.export-clicked(); }
+            }
+        }
+        if !root.covered && !root.host.standalone: VerticalLayout {
+            alignment: center;
+            padding-left: 8px;
+            BarAction {
+                primary: true;
+                glyph: root.host.progress == "" ? Glyph.arrow-up-right : Glyph.stop;
+                label: root.host.progress == "" ? root.host.publish : root.host.progress;
+                clicked => { root.publish(); }
+            }
+        }
+        if !root.covered: VerticalLayout {
+            alignment: center;
+            padding-left: root.host.standalone ? 27px : 16px;
+            padding-right: root.host.standalone ? 16px : 12px;
+            Rectangle {
+                width: 1px;
+                height: 16px;
+                background: Theme.line-strong;
+            }
+        }
+        if !root.covered: VerticalLayout {
+            alignment: center;
+            tools := BarButton {
+                glyph: Glyph.robot;
+                label: I18n.t("host.tools");
+                current: root.menu == StudioMenu.tools;
+                clicked => {
+                    root.menu-opened(StudioMenu.tools,
+                        tools.absolute-position.x - root.absolute-position.x + tools.width, false);
+                }
+            }
+        }
+        if !root.covered: VerticalLayout {
+            alignment: center;
+            padding-left: 4px;
+            options := BarButton {
+                glyph: Glyph.nut;
+                label: I18n.t("host.options");
+                current: root.menu == StudioMenu.options;
+                clicked => { self.show(false); }
+                property <int> asked: root.keyboard-token;
+                changed asked => { self.show(true); }
+                function show(keyboard: bool) {
+                    root.menu-opened(StudioMenu.options,
+                        options.absolute-position.x - root.absolute-position.x + options.width, keyboard);
+                }
+            }
+        }
+        if root.own-buttons: VerticalLayout {
+            padding-left: 8px;
+            alignment: start;
+            HorizontalLayout {
+                if root.minimize-enabled: WindowButton {
+                    glyph: Glyph.minus;
+                    clicked => { root.minimize(); }
+                }
+                if root.maximize-enabled: WindowButton {
+                    glyph: root.maximized ? Glyph.copy : Glyph.maximize;
+                    clicked => { root.toggle-maximize(); }
+                }
+                WindowButton {
+                    glyph: Glyph.close;
+                    danger: true;
+                    enabled: root.can-close;
+                    clicked => { root.close(); }
+                }
+            }
+        }
+    }
+}

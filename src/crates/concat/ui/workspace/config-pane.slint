@@ -4,6 +4,7 @@
 import { I18n } from "../i18n.slint";
 import { Theme, SegmentedControl, Tip } from "../primitives/primitives.slint";
 import { SectionTabs } from "../primitives/section-tabs.slint";
+import { StudioDetails, StudioTitle, TextTabs } from "studio-details.slint";
 import { Glyph } from "../icons.slint";
 import { Select } from "../primitives/select.slint";
 import { Pane, PaneBody, PaneScroll } from "pane.slint";
@@ -166,6 +167,9 @@ export component ConfigPane inherits Rectangle {
     in property <string> project-output: "1080 x 1920";
     in property <string> project-rate: "30.00 fps";
     in property <string> project-duration: "00:00:00:00";
+    /// 画幅的名称，自定义尺寸为空
+    in property <string> project-ratio;
+    property <bool> hosted: Theme.host.active;
     in property <int> count-media;
     in property <int> count-tracks;
     in property <int> count-clips;
@@ -530,8 +534,55 @@ export component ConfigPane inherits Rectangle {
     }
 
     Pane {
+        if root.hosted && !root.has-selection && !root.on-transition && !root.caption-mode: StudioDetails {
+            vertical-stretch: 1;
+            facts: {
+                name: root.project-name,
+                folder: root.project-folder,
+                timeline: root.timeline-name,
+                duration: root.project-duration,
+                ratio: root.project-ratio,
+                output: root.project-output,
+                rate: root.project-rate,
+                media: root.count-media,
+                tracks: root.count-tracks,
+                clips: root.count-clips,
+                unread: root.unread-count,
+                unread-notice: root.unread-notice,
+            };
+            modify => { root.modify-project(); }
+        }
+        if root.hosted && root.on-transition: StudioTitle {
+            title: I18n.t("clipInspector.transition");
+        }
+        if root.hosted && root.caption-mode && !root.has-selection: StudioTitle {
+            title: I18n.t("captions.captions");
+        }
+        if root.hosted && root.caption-mode && root.has-selection: TextTabs {
+            options: [I18n.t("captions.captionList"), I18n.t("common.text")];
+            current <=> root.caption-tab;
+        }
+        if root.hosted && root.has-selection && !root.caption-mode: TextTabs {
+            options: root.tabs-shown;
+            current <=> root.tab;
+        }
+        if root.hosted && root.has-selection && !root.caption-list-shown && root.sections.length > 1: VerticalLayout {
+            vertical-stretch: 0;
+            padding: 12px;
+            padding-bottom: 4px;
+            SegmentedControl {
+                height: 36px;
+                tabs: true;
+                options: root.sections-shown;
+                property <int> shown: Math.max(0, Math.min(root.section, root.sections.length - 1));
+                current: self.shown;
+                changed shown => { self.current = self.shown; }
+                changed(index) => { root.pick-section(index); }
+            }
+        }
+
         // ── details ──────────────────────────────────────────────────────
-        if !root.has-selection && !root.on-transition && !root.caption-mode: Rectangle {
+        if !root.hosted && !root.has-selection && !root.on-transition && !root.caption-mode: Rectangle {
             // The same 52px as the panes either side of it; see PaneHeader.
             height: 52px;
 
@@ -579,7 +630,7 @@ export component ConfigPane inherits Rectangle {
             }
         }
 
-        if !root.has-selection && !root.on-transition && !root.caption-mode: PaneBody {
+        if !root.hosted && !root.has-selection && !root.on-transition && !root.caption-mode: PaneBody {
             padding: 0px;
             spacing: 0px;
 
@@ -616,7 +667,7 @@ export component ConfigPane inherits Rectangle {
             }
         }
 
-        if !root.has-selection && !root.on-transition && !root.caption-mode: Rectangle {
+        if !root.hosted && !root.has-selection && !root.on-transition && !root.caption-mode: Rectangle {
             height: 49px;
 
             Rectangle {
@@ -631,17 +682,14 @@ export component ConfigPane inherits Rectangle {
                 x: parent.width - self.width - 10px;
                 y: (parent.height - self.height) / 2;
                 width: modify-label.width + 30px;
-                height: Theme.host.active ? 32px : 30px;
+                height: 30px;
                 // The control radius, not the pane's. It was the roundest of
                 // the named radii on the theory that the one button in the
                 // panel should stand apart from the fields; at 30px tall that
                 // is most of the way to a pill, and it stood apart from every
                 // other button in the window instead.
                 border-radius: Theme.r-md;
-                border-width: Theme.host.active ? 1px : 0px;
-                border-color: modify-touch.has-hover ? Theme.line-strong : Theme.button-line;
-                background: Theme.host.active && modify-touch.pressed ? Theme.button-active
-                    : modify-touch.has-hover ? Theme.button-hover : Theme.button;
+                background: modify-touch.has-hover ? Theme.field-hover : Theme.field;
 
                 animate background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
@@ -662,7 +710,7 @@ export component ConfigPane inherits Rectangle {
         }
 
         // ── a transition ─────────────────────────────────────────────────
-        if root.on-transition: Rectangle {
+        if !root.hosted && root.on-transition: Rectangle {
             height: 52px;
 
             Rectangle {
@@ -719,7 +767,7 @@ export component ConfigPane inherits Rectangle {
         }
 
         // ── the captions' inspector ──────────────────────────────────────
-        if root.caption-mode: Rectangle {
+        if !root.hosted && root.caption-mode: Rectangle {
             height: 52px;
 
             Rectangle {
@@ -793,7 +841,7 @@ export component ConfigPane inherits Rectangle {
         }
 
         // ── the clip inspector ───────────────────────────────────────────
-        if root.has-selection && !root.caption-mode: Rectangle {
+        if !root.hosted && root.has-selection && !root.caption-mode: Rectangle {
             // Matched to the Details bar above, or the top of the column
             // would jump by four pixels every time a clip was selected.
             height: 52px;
@@ -848,7 +896,7 @@ export component ConfigPane inherits Rectangle {
         // tabs: on the panel itself, so it reads as a place inside the tab
         // and not a second row of tabs. One section needs no strip: the tab
         // already says where you are.
-        if root.has-selection && !root.caption-list-shown && root.sections.length > 1: Rectangle {
+        if !root.hosted && root.has-selection && !root.caption-list-shown && root.sections.length > 1: Rectangle {
             height: 40px;
             background: Theme.panel;
 

@@ -75,6 +75,7 @@ mod consolidate;
 mod copy_tests;
 mod edit;
 mod gestures;
+mod host_menu;
 mod inspector;
 mod keyboard;
 mod keyframes;
@@ -102,10 +103,11 @@ mod voice;
 use slint::{Model, ModelRc, SharedString, VecModel};
 
 use crate::dock::{
-    Dock, DockLayout, SEAT_GAP, default_dock, lay_out, nearest_row, row_at, row_top,
+    Dock, DockLayout, SEAT_GAP, default_dock, lay_out, nearest_row, row_at, row_top, studio_dock,
 };
 use crate::format::{
-    WAVE_BAR, WAVE_PITCH, frames_timecode, running_time, wave_columns, wave_path, when_phrase,
+    WAVE_BAR, WAVE_PITCH, frames_timecode, running_time, wave_columns, wave_path,
+    wave_path_centred, when_phrase,
 };
 use crate::grading;
 use crate::host::{
@@ -1283,6 +1285,8 @@ pub struct Studio {
     /// Bumped to turn the library to the Captions page; see
     /// `Editor.captions-jump-token`.
     pub captions_jump: i32,
+    /// 素材面板翻到文字稿页，见 `Editor.transcript-jump-token`
+    pub transcript_jump: i32,
     /// A look being shown before it is laid down: the filter's id. It is
     /// drawn into the frames the monitor asks for as a layer over the whole
     /// picture, and nowhere else - the timeline does not have it until the
@@ -3168,14 +3172,23 @@ impl Studio {
     /// A window with nothing open: the launch screen, with the recents list
     /// read off disk.
     pub fn new(host: Host, embedded: bool) -> Self {
-        let prefs = Preferences::load(&host.dirs);
+        let mut prefs = Preferences::load(&host.dirs);
+        if embedded && prefs.vu_meters.is_none() {
+            prefs.vu_meters = Some(false);
+        }
         // The panels where the last session left them, while Settings says
         // to; a saved dock this build cannot read is the default instead.
         let saved = prefs.layout.as_ref().filter(|_| prefs.remembers_layout());
         let dock = saved
-            .and_then(|layout| layout.wide.as_ref())
+            .and_then(|layout| {
+                if embedded {
+                    layout.studio.as_ref()
+                } else {
+                    layout.wide.as_ref()
+                }
+            })
             .and_then(Dock::from_saved)
-            .unwrap_or_else(default_dock);
+            .unwrap_or_else(if embedded { studio_dock } else { default_dock });
         let dock_aside = saved
             .and_then(|layout| layout.compact.as_ref())
             .and_then(Dock::from_saved)
@@ -3278,6 +3291,7 @@ impl Studio {
             crop_shape: 0,
             media_jump: 0,
             captions_jump: 0,
+            transcript_jump: 0,
             audition: None,
             ungraded: Vec::new(),
             revision: 0,

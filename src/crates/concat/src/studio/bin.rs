@@ -526,7 +526,12 @@ impl Studio {
         if let Some(cached) = self.waves.borrow().get(&key) {
             return (cached.clone(), placed.0, placed.1);
         }
-        let built = SharedString::from(wave_path(
+        let draw = if self.embedded {
+            wave_path_centred
+        } else {
+            wave_path
+        };
+        let built = SharedString::from(draw(
             peaks,
             source_start + from,
             window,

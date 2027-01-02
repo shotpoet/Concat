@@ -56,7 +56,7 @@ export component SegmentedControl inherits Rectangle {
     min-width: root.marks-only ? root.marks-w : 120px;
     max-width: root.marks-only ? root.marks-w : 100000px;
     horizontal-stretch: root.marks-only ? 0 : 1;
-    background: root.tabs ? Theme.well : Theme.field;
+    background: Theme.host.active ? Theme.input : root.tabs ? Theme.well : Theme.field;
     border-width: Theme.host.active ? 0px : 1px;
     border-color: Theme.line;
     border-radius: Theme.r;

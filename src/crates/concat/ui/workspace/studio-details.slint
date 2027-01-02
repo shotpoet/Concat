@@ -1,0 +1,250 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// 嵌入宿主窗口时播放器与参数面板的标题行、文字页签与草稿参数
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { SoftButton } from "studio-library.slint";
+import { PaneScroll } from "pane.slint";
+
+export component StudioTitle inherits Rectangle {
+    in property <string> title;
+    in property <string> note;
+
+    height: 49px;
+
+    Rectangle {
+        y: 48px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        height: 48px;
+        y: 0;
+        padding-left: 16px;
+        padding-right: 12px;
+
+        Text {
+            text: root.title;
+            color: Theme.fg;
+            font-size: 14px;
+            font-weight: 600;
+            vertical-alignment: center;
+        }
+        if root.note != "": Rectangle {
+            width: 29px;
+            Rectangle {
+                y: 17px;
+                width: 1px;
+                height: 14px;
+                background: Theme.line;
+            }
+        }
+        if root.note != "": Text {
+            text: root.note;
+            color: Theme.fg-muted;
+            font-size: 12px;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        Rectangle {
+            horizontal-stretch: 1;
+            min-width: 8px;
+        }
+        @children
+    }
+}
+
+// 文字页签，选中项下方有指示条
+export component TextTabs inherits Rectangle {
+    in property <[string]> options;
+    in-out property <int> current;
+
+    callback changed(index: int);
+
+    property <length> mark-x;
+    property <length> mark-w;
+
+    height: 49px;
+
+    Rectangle {
+        y: 48px;
+        height: 1px;
+        background: Theme.line;
+    }
+    HorizontalLayout {
+        y: 0;
+        height: 48px;
+        padding-left: 16px;
+        spacing: 16px;
+        alignment: start;
+
+        for option[index] in root.options: cell := Rectangle {
+            property <bool> on: index == root.current;
+            // 指示条的位置取自选中项的排版结果
+            property <length> left: self.on ? self.x : -1px;
+            property <length> span: self.on ? self.width : -1px;
+            changed left => { self.place(); }
+            changed span => { self.place(); }
+            init => { self.place(); }
+
+            function place() {
+                if (self.on) {
+                    root.mark-x = self.x;
+                    root.mark-w = self.width;
+                }
+            }
+
+            width: word.preferred-width;
+            accessible-role: tab;
+            accessible-label: option;
+            accessible-action-default => {
+                root.current = index;
+                root.changed(index);
+            }
+
+            word := Text {
+                text: option;
+                height: parent.height;
+                color: cell.on || touch.has-hover ? Theme.fg : Theme.fg-muted;
+                font-size: 14px;
+                font-weight: cell.on ? 600 : 400;
+                vertical-alignment: center;
+                animate color { duration: 160ms; easing: ease-out; }
+            }
+            touch := TouchArea {
+                x: -8px;
+                width: parent.width + 16px;
+                mouse-cursor: pointer;
+                clicked => {
+                    root.current = index;
+                    root.changed(index);
+                }
+            }
+        }
+    }
+    Rectangle {
+        visible: root.current >= 0 && root.current < root.options.length;
+        x: root.mark-x;
+        y: 40px;
+        width: root.mark-w;
+        height: 2px;
+        border-radius: 1px;
+        background: Theme.accent;
+        animate x, width { duration: 320ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    }
+}
+
+component DraftRow inherits Rectangle {
+    in property <string> label;
+    in property <string> value;
+
+    min-height: 32px;
+
+    Text {
+        x: 16px;
+        y: 8px;
+        width: 96px;
+        height: 16px;
+        text: root.label;
+        color: Theme.fg-muted;
+        font-size: 12px;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    VerticalLayout {
+        padding-left: 120px;
+        padding-right: 12px;
+        padding-top: 8px;
+        padding-bottom: 8px;
+        TextInput {
+            text: root.value;
+            color: Theme.fg;
+            font-size: 12px;
+            font-weight: 500;
+            read-only: true;
+            single-line: false;
+            wrap: word-wrap;
+            selection-background-color: Theme.accent;
+            selection-foreground-color: Theme.on-accent;
+        }
+    }
+}
+
+component DraftRule inherits Rectangle {
+    height: 17px;
+    Rectangle {
+        x: 16px;
+        y: 8px;
+        width: parent.width - 32px;
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+export struct DraftFacts {
+    name: string,
+    folder: string,
+    timeline: string,
+    duration: string,
+    ratio: string,
+    output: string,
+    rate: string,
+    media: int,
+    tracks: int,
+    clips: int,
+    unread: string,
+    unread-notice: string,
+}
+
+// 没有选中片段时的参数面板
+export component StudioDetails inherits VerticalLayout {
+    in property <DraftFacts> facts;
+
+    callback modify();
+
+    StudioTitle {
+        vertical-stretch: 0;
+        title: I18n.t("host.draft");
+    }
+    PaneScroll {
+        vertical-stretch: 1;
+        VerticalLayout {
+            padding-top: 11px;
+            DraftRow { label: I18n.t("host.draftName"); value: root.facts.name; }
+            if root.facts.folder != "": DraftRow { label: I18n.t("configPane.folder"); value: root.facts.folder; }
+            DraftRow { label: I18n.t("paneSwitcher.timeline"); value: root.facts.timeline; }
+            DraftRow { label: I18n.t("host.length"); value: root.facts.duration; }
+            DraftRule { }
+            if root.facts.ratio != "": DraftRow { label: I18n.t("host.ratio"); value: root.facts.ratio; }
+            DraftRow { label: I18n.t("host.resolution"); value: root.facts.output; }
+            DraftRow { label: I18n.t("host.rate"); value: root.facts.rate; }
+            DraftRule { }
+            DraftRow { label: I18n.t("host.material"); value: root.facts.media; }
+            DraftRow { label: I18n.t("configPane.tracks"); value: root.facts.tracks; }
+            DraftRow { label: I18n.t("configPane.clips"); value: root.facts.clips; }
+            if root.facts.unread != "": DraftRow { label: I18n.t("configPane.notShown"); value: root.facts.unread; }
+            if root.facts.unread != "": HorizontalLayout {
+                padding-left: 16px;
+                padding-right: 12px;
+                Text {
+                    text: root.facts.unread-notice;
+                    color: Theme.fg-dim;
+                    font-size: 12px;
+                    wrap: word-wrap;
+                }
+            }
+        }
+    }
+    Rectangle {
+        vertical-stretch: 0;
+        height: 56px;
+        SoftButton {
+            x: parent.width - self.width - 12px;
+            y: 12px;
+            width: Math.max(80px, self.preferred-width);
+            solid: true;
+            text: I18n.t("configPane.modify");
+            clicked => { root.modify(); }
+        }
+    }
+}

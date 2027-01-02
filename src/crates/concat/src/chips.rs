@@ -102,6 +102,11 @@ pub fn xml_escaped(text: &str) -> String {
         .replace('>', "&gt;")
 }
 
+/// 占满一个字宽的中日韩文字与全角符号
+fn is_wide(c: char) -> bool {
+    matches!(c, '\u{2e80}'..='\u{9fff}' | '\u{ac00}'..='\u{d7af}' | '\u{f900}'..='\u{faff}' | '\u{ff00}'..='\u{ffef}')
+}
+
 /// The chip that hangs off the cursor while something is dragged out of the
 /// library, as an SVG document.
 ///
@@ -135,6 +140,8 @@ pub fn drag_chip_svg(
     /// points wider than its text is a chip; one a few points narrower is a
     /// bug.
     const ADVANCE: f32 = 6.0;
+    /// 中日韩文字的字宽
+    const WIDE_ADVANCE: f32 = 12.0;
     /// Long enough for a take name, short enough not to become a banner.
     const MAX_CHARS: usize = 26;
 
@@ -144,7 +151,17 @@ pub fn drag_chip_svg(
         label.to_string()
     };
     let text_x = PAD + 10.0 + BADGE;
-    let chip_w = (text_x - PAD + label.chars().count() as f32 * ADVANCE + 12.0).clamp(96.0, 268.0);
+    let text_w: f32 = label
+        .chars()
+        .map(|c| if is_wide(c) { WIDE_ADVANCE } else { ADVANCE })
+        .sum();
+    let chip_w = (text_x - PAD + text_w + 12.0).clamp(96.0, 380.0);
+    // 矢量图只按字体名取字，中日韩文字依次用各系统自带的字体
+    let family = if label.chars().any(is_wide) {
+        "Hiragino Sans GB, Microsoft YaHei UI, Microsoft YaHei, Noto Sans CJK SC"
+    } else {
+        "Hanken Grotesk"
+    };
     let (width, height) = (chip_w + 2.0 * PAD, CHIP_H + 2.0 * PAD);
 
     // The badge holds the file's own envelope when there is one, and the
@@ -175,7 +192,7 @@ stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="{glyp
 <rect x="{cx}" y="{cy}" width="{cw}" height="{ch}" rx="8" fill="{ground}" stroke="{mark}" stroke-opacity="0.65" filter="url(#drop)"/>
 <rect x="{bx}" y="{by}" width="{BADGE}" height="{BADGE}" rx="6" fill="{well}"/>
 {badge_art}
-<text x="{tx}" y="{ty}" font-family="Hanken Grotesk" font-size="12" fill="{ink}">{label}</text>
+<text x="{tx}" y="{ty}" font-family="{family}" font-size="12" fill="{ink}">{label}</text>
 </svg>"##,
         cx = PAD + 0.5,
         cy = PAD + 0.5,

@@ -15,8 +15,9 @@ import {
 } from "../timeline/model.slint";
 import { TimelineTabs } from "../timeline/tabs.slint";
 import { TimelineTray } from "../timeline/tray.slint";
+import { TimelinePicker } from "../timeline/studio-parts.slint";
 import { TrackHeaders } from "../timeline/track-header.slint";
-import { Lanes } from "../timeline/lanes.slint";
+import { Lanes, PlayheadCap } from "../timeline/lanes.slint";
 import { VuMeter } from "../timeline/vu-meter.slint";
 
 // The timeline pane: tabs, tray, and then the lane grid — a fixed header
@@ -86,7 +87,8 @@ export component TimelinePane inherits Rectangle {
     /// spelt twice in the row's arguments: two reads of one string in one
     /// call compile to a moved value.
     property <string> merge-row-label: root.merge-blocked-because == ""
-        ? root.merge-label : root.merge-blocked-because;
+        ? root.merge-label
+        : Theme.host.active ? I18n.t("studio.mergeSelected") : root.merge-blocked-because;
     property <bool> merge-row-enabled: root.merge-blocked-because == "";
 
     /// A row of the More menu: tray button `k`, there while the button is
@@ -111,7 +113,7 @@ export component TimelinePane inherits Rectangle {
         {
             id: "",
             label: "",
-            kind: tray.shows(k - 1) ? MenuRow.hidden : MenuRow.separator,
+            kind: tray.joins(k) ? MenuRow.hidden : MenuRow.separator,
             glyph: Glyph.none,
             shortcut: "",
             enabled: false,
@@ -198,10 +200,14 @@ export component TimelinePane inherits Rectangle {
     /// 8px and 4px gutters come to 147px. The rest is the gap between the
     /// two ends, which at the old 156px was nine pixels and read as one
     /// crammed strip beside the lanes it labels.
-    in-out property <length> header-width: 188px;
+    in-out property <length> header-width: Theme.host.active ? 140px : 188px;
+    /// 播放头距轨道左端的距离
+    property <length> head-x: ((root.playhead - root.scroll-left) / root.seconds-per-pixel) * 1px;
+    property <length> gutter: Theme.host.active
+        ? Math.max(0px, 16px - (root.scroll-left / root.seconds-per-pixel) * 1px) : 0px;
     /// The switches and their gutters, and nothing spare: below this the row
     /// has nowhere left to take the squeeze from and the buttons overlap.
-    in property <length> min-header: 150px;
+    in property <length> min-header: Theme.host.active ? 140px : 150px;
 
     /// Where the column was when the divider went down. A drag is one pointer,
     /// so one slot is enough.
@@ -217,7 +223,7 @@ export component TimelinePane inherits Rectangle {
     /// pane that grows again finds its column where it left it.
     property <length> headers-w: Math.max(0px,
         Math.min(root.header-width, root.width / 2));
-    in property <length> ruler-height: 28px;
+    in property <length> ruler-height: Theme.host.active ? 32px : 28px;
     /// The meters' column: the ruler, two bars and their gaps, a few
     /// pixels of air, and nothing when they are put away.
     property <length> meters-w: root.meters-shown ? 60px : 0px;
@@ -412,7 +418,7 @@ export component TimelinePane inherits Rectangle {
             background: Theme.line;
         }
 
-        TimelineTabs {
+        if !Theme.host.active: TimelineTabs {
             tabs: root.tabs;
             current: root.current-tab;
 
@@ -453,6 +459,7 @@ export component TimelinePane inherits Rectangle {
             recording: root.recording;
             record-level: root.record-level;
             meters-shown: root.meters-shown;
+            seconds-per-pixel: root.seconds-per-pixel;
 
             tool-changed(tool) => { root.tool-changed(tool); }
             snap-changed(snap) => { root.snap-changed(snap); }
@@ -529,6 +536,19 @@ export component TimelinePane inherits Rectangle {
                 removed(index) => { root.track-removed(index); }
             }
 
+            if Theme.host.active: TimelinePicker {
+                x: 0;
+                y: 0;
+                width: root.headers-w;
+                height: root.ruler-height;
+                tabs: root.tabs;
+                current: root.current-tab;
+                selected(index) => { root.tab-selected(index); }
+                renamed(index, name) => { root.tab-renamed(index, name); }
+                close-requested(index) => { root.tab-close-requested(index); }
+                added => { root.tab-added(); }
+            }
+
             HairlineSplitter {
                 x: root.headers-w;
                 y: 0;
@@ -543,10 +563,36 @@ export component TimelinePane inherits Rectangle {
                 }
             }
 
-            lanes := Lanes {
+            // 嵌入模式：0 秒左侧留 16，随滚动收起
+            if root.gutter > 0px: Rectangle {
                 x: root.headers-w + 1px;
                 y: 0;
-                width: Math.max(0px, parent.width - root.headers-w - 1px - root.meters-w);
+                width: root.gutter;
+                height: parent.height;
+                clip: true;
+
+                for track in root.tracks: Rectangle {
+                    y: root.ruler-height + track.top + track.height - 1px - root.at;
+                    height: 1px;
+                    background: Theme.line;
+                    visible: self.y >= root.ruler-height;
+                }
+                Rectangle {
+                    y: root.ruler-height - 1px;
+                    height: 1px;
+                    background: Theme.line;
+                }
+                // 播放头靠近 0 秒时伸进留白的部分
+                if root.head-x < 7px: PlayheadCap {
+                    x: root.gutter + root.head-x - 6px;
+                    y: 0;
+                }
+            }
+
+            lanes := Lanes {
+                x: root.headers-w + 1px + root.gutter;
+                y: 0;
+                width: Math.max(0px, parent.width - root.headers-w - 1px - root.gutter - root.meters-w);
                 height: parent.height;
 
                 tracks: root.tracks;

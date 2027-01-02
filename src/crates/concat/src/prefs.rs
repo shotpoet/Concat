@@ -270,6 +270,8 @@ pub struct SavedLayout {
     pub wide: Option<crate::dock::SavedDock>,
     /// The dock a narrow one shows; see `studio::COMPACT_WIDTH`.
     pub compact: Option<crate::dock::SavedDock>,
+    /// 嵌入宿主窗口时的宽屏布局
+    pub studio: Option<crate::dock::SavedDock>,
     /// The window's size in logical pixels when it was last not maximised,
     /// so a maximised window restored comes back to that size.
     pub width: Option<f32>,

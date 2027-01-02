@@ -17,11 +17,14 @@ export component Wave inherits Rectangle {
     in property <brush> tint;
 
     property <length> bars-h: root.height * Math.max(0, root.gain);
-    property <length> bars-y: root.height - root.bars-h;
+    /// 柱形以中线为准上下对称，路径由 `wave_path_centred` 生成
+    in property <bool> centred;
+
+    property <length> bars-y: root.centred ? (root.height - root.bars-h) / 2 : root.height - root.bars-h;
     /// The band over the hot line, from the top down.
-    property <length> hot-h: root.height * (1 - Theme.wave-hot-line);
+    property <length> hot-h: root.height * (1 - Theme.wave-hot-line) / (root.centred ? 2 : 1);
     /// The band over the clip line.
-    property <length> clip-h: root.height * (1 - Theme.wave-clip-line);
+    property <length> clip-h: root.height * (1 - Theme.wave-clip-line) / (root.centred ? 2 : 1);
 
     clip: true;
 
@@ -74,6 +77,29 @@ export component Wave inherits Rectangle {
             viewbox-height: 1;
             fit: fill;
             fill: Theme.wave-clip;
+        }
+    }
+
+    // 中线下方的过响部分
+    for loud in root.centred ? 2 : 0: Rectangle {
+        property <length> band: loud == 0 ? root.hot-h : root.clip-h;
+
+        x: 0;
+        y: root.height - self.band;
+        width: root.width;
+        height: self.band;
+        clip: true;
+
+        Path {
+            x: 0;
+            y: root.bars-y - parent.y;
+            width: root.width;
+            height: root.bars-h;
+            commands: root.commands;
+            viewbox-width: 1;
+            viewbox-height: 1;
+            fit: fill;
+            fill: loud == 0 ? Theme.wave-hot : Theme.wave-clip;
         }
     }
 }

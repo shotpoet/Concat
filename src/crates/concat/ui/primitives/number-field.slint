@@ -51,6 +51,8 @@ export component NumberField inherits Rectangle {
     /// a pixel (#968). Off unless asked for; typing and the arrow keys
     /// never rest, nor does a scrub with Alt held, which is the fine one.
     in property <bool> rests: false;
+    /// 没有底色，数字为强调色：播放器的当前时间
+    in property <bool> bare;
     pure callback rest(value: float) -> float;
 
     // Display and parsing are overridable callbacks. Defaults round to
@@ -78,7 +80,8 @@ export component NumberField inherits Rectangle {
     // The unit segment is square-cornered; the field's own radius cuts it.
     clip: root.unit != "";
     opacity: root.enabled ? 1.0 : 0.45;
-    background: (ti.has-focus || (scrub.has-hover && root.enabled)) ? Theme.field-hover : Theme.field;
+    background: (ti.has-focus || (scrub.has-hover && root.enabled)) ? Theme.input-hover
+        : root.bare ? Colors.transparent : Theme.input;
 
     animate background { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
@@ -124,7 +127,9 @@ export component NumberField inherits Rectangle {
         ti := TextInput {
             horizontal-stretch: 1;
             text: root.display;
-            color: root.quiet && !self.has-focus ? Theme.fg-dim : Theme.fg;
+            color: root.bare ? Theme.accent
+                : root.quiet && !self.has-focus ? Theme.fg-dim : Theme.fg;
+            font-weight: root.bare ? 500 : 400;
             // A number, so the technical face — this is the control the rest
             // of the app reaches for whenever it needs a dimension typed.
             font-family: Theme.font-technical;
@@ -215,15 +220,15 @@ export component NumberField inherits Rectangle {
         // like one; the scrub still runs across it.
         if root.unit != "": Rectangle {
             width: unit-label.preferred-width + 14px;
-            background: Theme.well;
-            Rectangle {
+            background: Theme.host.active ? Colors.transparent : Theme.well;
+            if !Theme.host.active: Rectangle {
                 x: 0;
                 width: 1px;
                 background: Theme.line;
             }
             unit-label := Text {
                 text: root.unit;
-                color: Theme.fg-dim;
+                color: Theme.host.active ? Theme.fg-muted : Theme.fg-dim;
                 font-family: Theme.font-technical;
                 font-size: Theme.fs-sm;
                 vertical-alignment: center;

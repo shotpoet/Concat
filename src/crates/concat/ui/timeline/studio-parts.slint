@@ -1,0 +1,504 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// 嵌入宿主窗口时的时间线部件：工具条、轨道头与时间线下拉菜单
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Glyph, Icon } from "../icons.slint";
+import { Editor } from "../editor.slint";
+import { IconButton } from "../primitives/panel.slint";
+import { PopFrame, PopRow, PopRule } from "../primitives/popup.slint";
+import { LevelMeter } from "../primitives/level-meter.slint";
+import { TimelineTabData, TimelineTool, TrackData, TrackSize } from "model.slint";
+
+component ToolButton inherits IconButton {
+    side: 32px;
+    icon-size: 20px;
+    idle: Theme.fg;
+}
+
+component Rule inherits Rectangle {
+    width: 9px;
+    Rectangle {
+        x: 4px;
+        y: (parent.height - self.height) / 2;
+        width: 1px;
+        height: 16px;
+        background: Theme.line;
+    }
+}
+
+/// 轨道头：图标与名称、锁定、显示或静音，悬停时图标换成更多操作
+export component StudioHeader inherits Rectangle {
+    in property <TrackData> track;
+    in property <bool> removable;
+
+    callback flag-changed(visible: bool, muted: bool, locked: bool);
+    callback sized(size: TrackSize);
+    callback removed();
+
+    property <bool> asked: row.has-hover;
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+
+    row := TouchArea {
+        if !root.asked: Icon {
+            x: 16px;
+            y: (parent.height - self.height) / 2;
+            glyph: root.track.glyph;
+            size: 16px;
+            tint: Theme.fg-muted;
+        }
+        more := IconButton {
+            x: 12px;
+            y: (parent.height - self.height) / 2;
+            side: 24px;
+            icon-size: 16px;
+            height: 24px;
+            opacity: root.asked ? 1 : 0;
+            glyph: Glyph.more;
+            label: I18n.t("trackHeader.more");
+            idle: Theme.fg;
+            clicked => { list.show(); }
+        }
+        Text {
+            x: 38px;
+            width: Math.max(0px, parent.width - self.x - 64px);
+            height: parent.height;
+            text: root.track.title;
+            color: Theme.fg-muted;
+            font-size: Theme.fs-sm;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        IconButton {
+            x: parent.width - 62px;
+            y: (parent.height - self.height) / 2;
+            height: 24px;
+            side: 24px;
+            icon-size: 16px;
+            idle: Theme.fg;
+            glyph: root.track.locked ? Glyph.lock : Glyph.unlock;
+            label: root.track.locked ? I18n.t("trackHeader.unlockLane") : I18n.t("trackHeader.lockLane");
+            checked: root.track.locked;
+            clicked => {
+                root.flag-changed(root.track.visible, root.track.muted, !root.track.locked);
+            }
+        }
+        if root.track.sounding: IconButton {
+            x: parent.width - 34px;
+            y: (parent.height - self.height) / 2;
+            height: 24px;
+            side: 24px;
+            icon-size: 16px;
+            idle: Theme.fg;
+            glyph: root.track.muted ? Glyph.volume-off : Glyph.volume;
+            label: root.track.muted ? I18n.t("trackHeader.unmuteLane") : I18n.t("trackHeader.muteLane");
+            checked: root.track.muted;
+            clicked => {
+                root.flag-changed(root.track.visible, !root.track.muted, root.track.locked);
+            }
+        }
+        if !root.track.sounding: IconButton {
+            x: parent.width - 34px;
+            y: (parent.height - self.height) / 2;
+            height: 24px;
+            side: 24px;
+            icon-size: 16px;
+            idle: Theme.fg;
+            glyph: root.track.visible ? Glyph.eye : Glyph.eye-off;
+            label: root.track.visible ? I18n.t("trackHeader.hideLane") : I18n.t("trackHeader.showLane");
+            checked: !root.track.visible;
+            clicked => {
+                root.flag-changed(!root.track.visible, root.track.muted, root.track.locked);
+            }
+        }
+    }
+
+    list := PopupWindow {
+        x: 12px;
+        y: root.height / 2 + 16px;
+        width: 168px;
+        height: 6 * 28px + 2 * 9px + 8px;
+        close-policy: close-on-click-outside;
+
+        PopFrame {
+            PopRow {
+                glyph: root.track.muted ? Glyph.volume : Glyph.volume-off;
+                text: root.track.muted ? I18n.t("trackHeader.unmuteLane") : I18n.t("trackHeader.muteLane");
+                clicked => {
+                    list.close();
+                    root.flag-changed(root.track.visible, !root.track.muted, root.track.locked);
+                }
+            }
+            PopRule { }
+            PopRow {
+                text: I18n.t("common.auto");
+                checked: root.track.size == TrackSize.auto;
+                clicked => { list.close(); root.sized(TrackSize.auto); }
+            }
+            PopRow {
+                text: I18n.t("common.small");
+                checked: root.track.size == TrackSize.small;
+                clicked => { list.close(); root.sized(TrackSize.small); }
+            }
+            PopRow {
+                text: I18n.t("common.medium");
+                checked: root.track.size == TrackSize.medium;
+                clicked => { list.close(); root.sized(TrackSize.medium); }
+            }
+            PopRow {
+                text: I18n.t("common.large");
+                checked: root.track.size == TrackSize.large;
+                clicked => { list.close(); root.sized(TrackSize.large); }
+            }
+            PopRule { }
+            PopRow {
+                glyph: Glyph.trash;
+                text: I18n.t("common.delete");
+                danger: true;
+                enabled: root.removable;
+                clicked => { list.close(); root.removed(); }
+            }
+        }
+    }
+}
+
+/// 标尺左侧的时间线下拉菜单
+export component TimelinePicker inherits Rectangle {
+    in property <[TimelineTabData]> tabs;
+    in property <int> current;
+
+    callback selected(index: int);
+    callback renamed(index: int, name: string);
+    callback close-requested(index: int);
+    callback added();
+
+    property <bool> naming;
+    property <string> name: root.current >= 0 && root.current < root.tabs.length
+        ? root.tabs[root.current].name : "";
+
+    background: Theme.ruler;
+
+    function keep() {
+        if (root.naming) {
+            root.naming = false;
+            if (edit.text != "" && edit.text != root.name) {
+                root.renamed(root.current, edit.text);
+            }
+        }
+    }
+
+    Rectangle {
+        y: parent.height - 1px;
+        height: 1px;
+        background: Theme.line;
+    }
+    Rectangle {
+        x: 8px;
+        y: 2px;
+        width: parent.width - 16px;
+        height: parent.height - 5px;
+        border-radius: Theme.r-xs;
+        background: root.naming ? Theme.input : touch.has-hover ? Theme.field : Colors.transparent;
+    }
+    HorizontalLayout {
+        visible: !root.naming;
+        padding-left: 16px;
+        padding-right: 12px;
+        spacing: 6px;
+        alignment: start;
+        Text {
+            text: root.name;
+            max-width: root.width - 48px;
+            color: Theme.fg;
+            font-size: Theme.fs;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        VerticalLayout {
+            alignment: center;
+            Icon {
+                glyph: Glyph.chevron-down;
+                size: 14px;
+                tint: Theme.fg-muted;
+            }
+        }
+    }
+    touch := TouchArea {
+        enabled: !root.naming;
+        mouse-cursor: pointer;
+        clicked => { list.show(); }
+    }
+    edit := TextInput {
+        visible: root.naming;
+        x: 16px;
+        width: parent.width - 32px;
+        height: parent.height;
+        color: Theme.fg;
+        font-size: Theme.fs;
+        vertical-alignment: center;
+        single-line: true;
+        accepted => { root.keep(); }
+        changed has-focus => { if (!self.has-focus) { root.keep(); } }
+        key-pressed(event) => {
+            if (event.text == Key.Escape) {
+                root.naming = false;
+                return accept;
+            }
+            return reject;
+        }
+    }
+
+    list := PopupWindow {
+        x: 8px;
+        y: root.height;
+        width: 196px;
+        height: (Math.min(root.tabs.length, 8) + 3) * 28px + 9px + 8px;
+        close-policy: close-on-click-outside;
+
+        PopFrame {
+            for tab[index] in root.tabs: PopRow {
+                visible: index < 8;
+                height: index < 8 ? 28px : 0px;
+                text: tab.name;
+                checked: index == root.current;
+                clicked => { list.close(); root.selected(index); }
+            }
+            PopRule { }
+            PopRow {
+                glyph: Glyph.plus;
+                text: I18n.t("host.newTimeline");
+                clicked => { list.close(); root.added(); }
+            }
+            PopRow {
+                glyph: Glyph.text-mark;
+                text: I18n.t("host.rename");
+                clicked => {
+                    list.close();
+                    edit.text = root.name;
+                    root.naming = true;
+                    edit.focus();
+                    edit.select-all();
+                }
+            }
+            PopRow {
+                glyph: Glyph.trash;
+                text: I18n.t("common.delete");
+                danger: true;
+                enabled: root.tabs.length > 1;
+                clicked => { list.close(); root.close-requested(root.current); }
+            }
+        }
+    }
+}
+
+/// 缩放滑杆，按对数对应每像素秒数
+component ZoomSlider inherits Rectangle {
+    in property <float> seconds-per-pixel;
+
+    callback zoom(factor: float);
+
+    property <float> widest: 0.5;
+    property <float> span: 250;
+    property <float> share: Math.clamp(
+        Math.ln(root.widest / Math.max(0.00001, root.seconds-per-pixel)) / Math.ln(root.span), 0, 1);
+    property <length> travel: root.width - 12px;
+
+    width: 100px;
+    height: 32px;
+
+    Rectangle {
+        y: 14px;
+        height: 4px;
+        border-radius: 2px;
+        background: Theme.line;
+        Rectangle {
+            x: 0;
+            width: 6px + root.share * root.travel;
+            border-radius: 2px;
+            background: Theme.fg-muted;
+        }
+    }
+    Rectangle {
+        x: root.share * root.travel;
+        y: 10px;
+        width: 12px;
+        height: 12px;
+        border-radius: 6px;
+        background: Theme.fg;
+    }
+    TouchArea {
+        mouse-cursor: pointer;
+        pointer-event(event) => {
+            if (event.kind == PointerEventKind.down && event.button == PointerEventButton.left) {
+                root.to(self.mouse-x);
+            }
+        }
+        moved => { root.to(self.mouse-x); }
+    }
+    function to(x: length) {
+        root.zoom(root.widest / Math.pow(root.span, Math.clamp((x - 6px) / root.travel, 0, 1))
+            / root.seconds-per-pixel);
+    }
+}
+
+/// 时间线工具条。放不下的按钮由更多菜单提供
+export component StudioTray inherits Rectangle {
+    /// 宽度分级，决定哪些按钮留在条上
+    in property <int> tier;
+    in property <TimelineTool> tool;
+    in property <bool> snap;
+    in property <bool> linkage;
+    in property <bool> deletable;
+    in property <bool> can-undo;
+    in property <bool> can-redo;
+    in property <bool> recording;
+    in property <float> record-level;
+    in property <bool> meters-shown;
+    in property <float> seconds-per-pixel;
+
+    callback press(id: string);
+    callback add-track(bottom: bool);
+    callback zoom(factor: float);
+    callback more(x: length);
+
+    HorizontalLayout {
+        padding: 8px;
+        spacing: 4px;
+
+        ToolButton {
+            glyph: Glyph.pointer;
+            label: I18n.t("host.select");
+            checked: root.tool == TimelineTool.select;
+            clicked => { if (root.tool != TimelineTool.select) { root.press("razor"); } }
+        }
+        if root.tier >= 1: Rule { }
+        if root.tier >= 1: ToolButton {
+            glyph: Glyph.undo;
+            label: I18n.t1("tray.undo", Editor.keys-undo);
+            enabled: root.can-undo;
+            clicked => { root.press("undo"); }
+        }
+        if root.tier >= 1: ToolButton {
+            glyph: Glyph.redo;
+            label: I18n.t1("tray.redo", Editor.keys-redo);
+            enabled: root.can-redo;
+            clicked => { root.press("redo"); }
+        }
+        Rule { }
+        ToolButton {
+            glyph: Glyph.split;
+            label: I18n.t1("tray.splitAtPlayhead", Editor.keys-split);
+            clicked => { root.press("split"); }
+        }
+        ToolButton {
+            glyph: Glyph.crop;
+            label: I18n.t("host.crop");
+            enabled: Editor.stage-croppable;
+            checked: Editor.stage-cropping;
+            clicked => { Editor.shortcut("crop"); }
+        }
+        ToolButton {
+            glyph: Glyph.trash;
+            label: I18n.t("tray.deleteSelected");
+            danger: true;
+            enabled: root.deletable;
+            clicked => { root.press("delete"); }
+        }
+        Rule { }
+        ToolButton {
+            glyph: Glyph.text-mark;
+            label: I18n.t("host.addText");
+            clicked => { Editor.library-add-text("default"); }
+        }
+        adder := ToolButton {
+            glyph: Glyph.plus;
+            label: I18n.t("tray.addTrack");
+            clicked => { places.show(); }
+            places := PopupWindow {
+                x: 0;
+                y: 36px;
+                width: 160px;
+                height: 2 * 28px + 8px;
+                close-policy: close-on-click-outside;
+                PopFrame {
+                    PopRow {
+                        text: I18n.t("tray.addTrackTop");
+                        clicked => { places.close(); root.add-track(false); }
+                    }
+                    PopRow {
+                        text: I18n.t("tray.addTrackBottom");
+                        clicked => { places.close(); root.add-track(true); }
+                    }
+                }
+            }
+        }
+
+        Rectangle { horizontal-stretch: 1; }
+
+        if root.recording && root.tier >= 2: VerticalLayout {
+            alignment: center;
+            LevelMeter {
+                width: 56px;
+                horizontal-stretch: 0;
+                value: root.record-level;
+            }
+        }
+        if root.tier >= 2: ToolButton {
+            glyph: root.recording ? Glyph.stop : Glyph.mic;
+            label: root.recording ? I18n.t("tray.stopRecording") : I18n.t("tray.recordVoiceover");
+            idle: root.recording ? Theme.danger : Theme.fg;
+            checked: Editor.voiceover-open && !root.recording;
+            clicked => { root.press("voiceover"); }
+        }
+        if root.tier >= 2: Rule { }
+        if root.tier >= 2: ToolButton {
+            glyph: Glyph.magnet;
+            label: I18n.t("common.snapToEdges");
+            checked: root.snap;
+            clicked => { root.press("snap"); }
+        }
+        if root.tier >= 2: ToolButton {
+            glyph: Glyph.link;
+            label: I18n.t("tray.linkage");
+            checked: root.linkage;
+            clicked => { root.press("linkage"); }
+        }
+        if root.tier >= 3: Rule { }
+        if root.tier >= 3: ToolButton {
+            glyph: Glyph.meter;
+            label: root.meters-shown ? I18n.t("tray.hideMeters") : I18n.t("tray.showMeters");
+            checked: root.meters-shown;
+            clicked => { root.press("meters"); }
+        }
+        if root.tier >= 3: ToolButton {
+            glyph: Glyph.fit;
+            label: I18n.t("tray.zoomToFit");
+            clicked => { root.press("fit"); }
+        }
+        if root.tier >= 3: ToolButton {
+            glyph: Glyph.zoom-out;
+            label: I18n.t("common.zoomOut");
+            clicked => { root.press("zoom-out"); }
+        }
+        if root.tier >= 4: ZoomSlider {
+            seconds-per-pixel: root.seconds-per-pixel;
+            zoom(factor) => { root.zoom(factor); }
+        }
+        if root.tier >= 3: ToolButton {
+            glyph: Glyph.zoom-in;
+            label: I18n.t("common.zoomIn");
+            clicked => { root.press("zoom-in"); }
+        }
+        Rule { }
+        rest := ToolButton {
+            glyph: Glyph.more;
+            label: I18n.t("trackHeader.more");
+            clicked => { root.more(rest.x); }
+        }
+    }
+}

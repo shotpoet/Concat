@@ -113,7 +113,8 @@ impl Editor {
             build_editor(host, SafeStart::No, false, true, None).map_err(|e| e.to_string())?;
         let shell = super::host::Shell::current().ok_or("Editor unavailable")?;
         app.on_host_back(request_close);
-        app.on_host_media(|| REQUEST.set(Some(Action::Media)));
+        app.global::<super::ui::HostLink>()
+            .on_media(|| REQUEST.set(Some(Action::Media)));
         app.on_host_projects(|| REQUEST.set(Some(Action::Projects)));
         app.on_host_template(|path| REQUEST.set(Some(Action::OpenProject(path.as_str().into()))));
         app.on_host_publish(|| REQUEST.set(Some(Action::Publish)));

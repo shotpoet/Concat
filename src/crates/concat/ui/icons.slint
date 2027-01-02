@@ -41,6 +41,16 @@ import { Theme } from "theme/theme.slint";
 // is its own instance with a literal string rather than one lookup table.
 export enum Glyph {
     none,
+    /// the embedded editor's header and tray: smart tools, options, zoom,
+    /// sort order and an overlay lane
+    robot,
+    nut,
+    zoom-in,
+    zoom-out,
+    order,
+    layers,
+    grid,
+    lines,
     plus,
     minus,
     close,
@@ -288,12 +298,74 @@ export component Icon inherits Rectangle {
     /// stroke falls under a device pixel and the mark greys out — a 9px
     /// chevron at 1.9 is a 0.7px line. Ignored by the filled and solid ones,
     /// which have no stroke to weigh.
-    in property <float> weight: 1.9;
+    in property <float> weight: Theme.host.active ? 1.5 : 1.9;
 
     width: root.size;
     height: root.size;
 
     // lucide/info
+    if root.glyph == Glyph.robot: Stroked {
+        size: root.size; tint: root.tint; weight: root.weight;
+        commands: "M14.5 7L9.5 7C6.21 7 4.57 7 3.46 7.91C3.26 8.07 3.07 8.26 2.91 8.46C2 9.57 2 11.21 2"
+            + " 14.5C2 17.79 2 19.43 2.91 20.54C3.07 20.74 3.26 20.93 3.46 21.09C4.57 22 6.21 22"
+            + " 9.5 22L14.5 22C17.79 22 19.43 22 20.54 21.09C20.74 20.93 20.93 20.74 21.09 20.54C22"
+            + " 19.43 22 17.79 22 14.5C22 11.21 22 9.57 21.09 8.46C20.93 8.26 20.74 8.07 20.54"
+            + " 7.91C19.43 7 17.79 7 14.5 7Z M12 7L12 5C12 4.45 12.45 4 13 4C13.55 4 14 3.55 14"
+            + " 3L14 2 M7 12L8 12 M11.5 12L12.5 12 M16 12L17 12 M7 17L17 17";
+    }
+
+    if root.glyph == Glyph.nut: Stroked {
+        size: root.size; tint: root.tint; weight: root.weight;
+        commands: "M3 10.54L3 13.46C3 15.17 3 16.02 3.41 16.72C3.83 17.42 4.58 17.84 6.09 18.67L9.09"
+            + " 20.32C10.51 21.11 11.22 21.5 12 21.5C12.78 21.5 13.49 21.11 14.91 20.32L17.91"
+            + " 18.67C19.42 17.84 20.17 17.42 20.58 16.72C21 16.02 21 15.17 21 13.46L21 10.54C21"
+            + " 8.83 21 7.98 20.58 7.28C20.17 6.58 19.42 6.16 17.91 5.33L14.91 3.68C13.49 2.89"
+            + " 12.78 2.5 12 2.5C11.22 2.5 10.51 2.89 9.09 3.68L6.09 5.33C4.58 6.16 3.83 6.58 3.41"
+            + " 7.28C3 7.98 3 8.83 3 10.54Z M9 12A3 3 0 1 0 15 12A3 3 0 1 0 9 12Z";
+    }
+
+    if root.glyph == Glyph.zoom-in: Stroked {
+        size: root.size; tint: root.tint; weight: root.weight;
+        commands: "M17 17L21 21 M19 11C19 6.58 15.42 3 11 3C6.58 3 3 6.58 3 11C3 15.42 6.58 19 11"
+            + " 19C15.42 19 19 15.42 19 11Z M7.5 11L14.5 11M11 7.5L11 14.5";
+    }
+
+    if root.glyph == Glyph.zoom-out: Stroked {
+        size: root.size; tint: root.tint; weight: root.weight;
+        commands: "M17 17L21 21 M19 11C19 6.58 15.42 3 11 3C6.58 3 3 6.58 3 11C3 15.42 6.58 19 11"
+            + " 19C15.42 19 19 15.42 19 11Z M7.5 11L14.5 11";
+    }
+
+    if root.glyph == Glyph.order: Stroked {
+        size: root.size; tint: root.tint; weight: root.weight;
+        commands: "M6 15.5L18 15.5 M3 11.5L21 11.5 M8 2.5L8 8.5 M8 8.5L6 6.5 M8 8.5L10 6.5 M12 15.5L12"
+            + " 21.5 M12 21.5L10 19.5 M12 21.5L14 19.5 M16 2.5L16 8.5 M16 8.5L14 6.5 M16 8.5L18 6.5";
+    }
+
+    if root.glyph == Glyph.grid: Stroked {
+        size: root.size; tint: root.tint; weight: root.weight;
+        commands: "M3 5.5C3 4.12 4.12 3 5.5 3L7.5 3C8.88 3 10 4.12 10 5.5L10 7.5C10 8.88 8.88 10 7.5 10L5.5 10C4.12 10 3 8.88 3 7.5Z"
+            + " M14 5.5C14 4.12 15.12 3 16.5 3L18.5 3C19.88 3 21 4.12 21 5.5L21 7.5C21 8.88 19.88 10 18.5 10L16.5 10C15.12 10 14 8.88 14 7.5Z"
+            + " M3 16.5C3 15.12 4.12 14 5.5 14L7.5 14C8.88 14 10 15.12 10 16.5L10 18.5C10 19.88 8.88 21 7.5 21L5.5 21C4.12 21 3 19.88 3 18.5Z"
+            + " M14 16.5C14 15.12 15.12 14 16.5 14L18.5 14C19.88 14 21 15.12 21 16.5L21 18.5C21 19.88 19.88 21 18.5 21L16.5 21C15.12 21 14 19.88 14 18.5Z";
+    }
+
+    if root.glyph == Glyph.lines: Stroked {
+        size: root.size; tint: root.tint; weight: root.weight;
+        commands: "M4 6.5C4 5.12 5.12 4 6.5 4L17.5 4C18.88 4 20 5.12 20 6.5L20 8.5C20 9.88 18.88 11 17.5 11L6.5 11C5.12 11 4 9.88 4 8.5Z"
+            + " M4 15.5C4 14.12 5.12 13 6.5 13L17.5 13C18.88 13 20 14.12 20 15.5L20 17.5C20 18.88 18.88 20 17.5 20L6.5 20C5.12 20 4 18.88 4 17.5Z";
+    }
+
+    if root.glyph == Glyph.layers: Stroked {
+        size: root.size; tint: root.tint; weight: root.weight;
+        commands: "M12.83 2.18C12.3 1.94 11.7 1.94 11.17 2.18L2.6 6.08C1.81 6.44 1.81 7.56 2.6"
+            + " 7.91L11.18 11.82C11.71 12.06 12.31 12.06 12.84 11.82L21.42 7.92C22.21 7.56 22.21"
+            + " 6.44 21.42 6.09L12.83 2.18Z M2 12C2 12.39 2.23 12.75 2.58 12.91L11.18 16.82C11.7"
+            + " 17.06 12.31 17.06 12.83 16.82L21.41 12.92C21.77 12.75 22 12.39 22 12 M2 17C2 17.39"
+            + " 2.23 17.75 2.58 17.91L11.18 21.82C11.7 22.06 12.31 22.06 12.83 21.82L21.41"
+            + " 17.92C21.77 17.75 22 17.39 22 17";
+    }
+
     if root.glyph == Glyph.info: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
         commands: "M2 12a10 10 0 1 0 20 0a10 10 0 1 0 -20 0 M12 16v-4 M12 8h.01";
@@ -308,7 +380,19 @@ export component Icon inherits Rectangle {
     // lucide/folder
     if root.glyph == Glyph.folder: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9"
+        commands: Theme.host.active
+            ? "M13.67 6.49L16 6.49C18.83 6.49 20.24 6.49 21.12 7.37C22 8.25 22 9.67 22 12.49L22"
+            + " 14.5C22 17.33 22 18.74 21.12 19.62C20.24 20.5 18.83 20.5 16 20.5L8 20.5C5.17 20.5"
+            + " 3.76 20.5 2.88 19.62C2 18.74 2 17.33 2 14.5L2 8.99C2 6.65 2 5.49 2.62 4.68C2.78"
+            + " 4.47 2.97 4.28 3.18 4.12C3.99 3.5 5.15 3.5 7.49 3.5C8.17 3.5 8.5 3.5 8.81 3.6C8.9"
+            + " 3.63 8.98 3.67 9.06 3.7C9.35 3.85 9.59 4.09 10.07 4.56L10.85 5.33C11.43 5.91 11.71"
+            + " 6.19 12.08 6.34C12.45 6.49 12.85 6.49 13.67 6.49Z M7 10.5L17 10.5C18.87 10.5 19.8"
+            + " 10.5 20.5 10.9C20.96 11.16 21.33 11.54 21.6 12C22 12.7 22 13.63 22 15.5C22 17.37 22"
+            + " 18.3 21.6 19C21.33 19.46 20.96 19.83 20.5 20.1C19.8 20.5 18.87 20.5 17 20.5L7"
+            + " 20.5C5.13 20.5 4.2 20.5 3.5 20.1C3.04 19.83 2.67 19.46 2.4 19C2 18.3 2 17.37 2"
+            + " 15.5C2 13.63 2 12.7 2.4 12C2.67 11.54 3.04 11.16 3.5 10.9C4.2 10.5 5.13 10.5 7"
+            + " 10.5Z"
+            : "M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9"
             + "A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z";
     }
 
@@ -387,7 +471,9 @@ export component Icon inherits Rectangle {
     // lucide/plus
     if root.glyph == Glyph.plus: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M5 12h14 M12 5v14";
+        commands: Theme.host.active
+            ? "M12 5L12 19 M19 12L5 12"
+            : "M5 12h14 M12 5v14";
     }
 
     // lucide/minus
@@ -405,13 +491,17 @@ export component Icon inherits Rectangle {
     // lucide/x
     if root.glyph == Glyph.close: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M18 6 6 18 M6 6l12 12";
+        commands: Theme.host.active
+            ? "M18 6L12 12M12 12L6 18M12 12L18 18M12 12L6 6"
+            : "M18 6 6 18 M6 6l12 12";
     }
 
     // lucide/check
     if root.glyph == Glyph.check: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M20 6 9 17l-5-5";
+        commands: Theme.host.active
+            ? "M5 13.26L7.59 15.96C8.25 16.65 8.58 17 9 17C9.41 17 9.75 16.65 10.41 15.96L19 7"
+            : "M20 6 9 17l-5-5";
     }
 
     // lucide/circle-alert's mark without its circle
@@ -423,7 +513,9 @@ export component Icon inherits Rectangle {
     // lucide/chevron-down
     if root.glyph == Glyph.chevron-down: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M6 9l6 6 6-6";
+        commands: Theme.host.active
+            ? "M6 9L12 15L18 9"
+            : "M6 9l6 6 6-6";
     }
 
     // lucide/chevron-right
@@ -565,7 +657,10 @@ export component Icon inherits Rectangle {
     // lucide/search
     if root.glyph == Glyph.search: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M21 21l-4.34-4.34 M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0";
+        commands: Theme.host.active
+            ? "M17 17L21 21 M19 11C19 6.58 15.42 3 11 3C6.58 3 3 6.58 3 11C3 15.42 6.58 19 11"
+            + " 19C15.42 19 19 15.42 19 11Z"
+            : "M21 21l-4.34-4.34 M3 11a8 8 0 1 0 16 0a8 8 0 1 0 -16 0";
     }
 
     // lucide/move
@@ -585,7 +680,10 @@ export component Icon inherits Rectangle {
     // lucide/sliders-horizontal
     if root.glyph == Glyph.sliders: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M21 4H14 M10 4H3 M21 12H12 M8 12H3 M21 20H16 M12 20H3 M14 2V6 M8 10V14 M16 18V22";
+        commands: Theme.host.active
+            ? "M3 12L11 12 M14 5L21 5 M12 19L21 19 M3 5L10 5 M10 5L10 3 M10 5L10 7 M3 19L8 19 M8"
+            + " 19L8 17 M8 19L8 21 M15 12L21 12 M15 12L15 10 M15 12L15 14"
+            : "M21 4H14 M10 4H3 M21 12H12 M8 12H3 M21 20H16 M12 20H3 M14 2V6 M8 10V14 M16 18V22";
     }
 
     // lucide/pipette
@@ -600,7 +698,23 @@ export component Icon inherits Rectangle {
     // lucide/sparkles
     if root.glyph == Glyph.sparkle: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594"
+        commands: Theme.host.active
+            ? "M14.5 8.49L16.5 10.49 M6.53 21.47L19.47 8.53C19.81 8.19 20 7.73 20 7.25C20 6.77"
+            + " 19.81 6.31 19.47 5.97L19.03 5.53C18.69 5.19 18.23 5 17.75 5C17.27 5 16.81 5.19"
+            + " 16.47 5.53L3.53 18.47C3.19 18.81 3 19.27 3 19.75C3 20.23 3.19 20.69 3.53 21.03L3.97"
+            + " 21.47C4.31 21.81 4.77 22 5.25 22C5.73 22 6.19 21.81 6.53 21.47Z M19.25 15.65L19.25"
+            + " 16.75 M19.25 16.75L19.25 17.84 M19.25 16.75L18.37 16.75 M19.25 16.75L20.12 16.75"
+            + " M21 16.75L20.24 16.5C19.89 16.38 19.62 16.11 19.5 15.76L19.25 15L19 15.76C18.88"
+            + " 16.11 18.61 16.38 18.26 16.5L17.5 16.75L18.26 17C18.61 17.12 18.88 17.39 19"
+            + " 17.74L19.25 18.5L19.5 17.74C19.62 17.39 19.89 17.12 20.24 17L21 16.75Z M10.25"
+            + " 2.66L10.25 3.75 M10.25 3.75L10.25 4.84 M10.25 3.75L9.37 3.75 M10.25 3.75L11.12 3.75"
+            + " M12 3.75L11.24 3.5C10.89 3.38 10.62 3.11 10.5 2.76L10.25 2L10 2.76C9.88 3.11 9.61"
+            + " 3.38 9.26 3.5L8.5 3.75L9.26 4C9.61 4.12 9.88 4.39 10 4.74L10.25 5.5L10.5 4.74C10.62"
+            + " 4.39 10.89 4.12 11.24 4L12 3.75Z M4.75 7.66L4.75 8.75 M4.75 8.75L4.75 9.84 M4.75"
+            + " 8.75L3.87 8.75 M4.75 8.75L5.62 8.75 M6.5 8.75L5.74 8.5C5.39 8.38 5.12 8.11 5"
+            + " 7.76L4.75 7L4.5 7.76C4.38 8.11 4.11 8.38 3.76 8.5L3 8.75L3.76 9C4.11 9.12 4.38 9.39"
+            + " 4.5 9.74L4.75 10.5L5 9.74C5.12 9.39 5.39 9.12 5.74 9L6.5 8.75Z"
+            : "M11.017 2.814a1 1 0 0 1 1.966 0l1.051 5.558a2 2 0 0 0 1.594"
             + " 1.594l5.558 1.051a1 1 0 0 1 0 1.966l-5.558 1.051a2 2 0 0 0-1.594"
             + " 1.594l-1.051 5.558a1 1 0 0 1-1.966 0l-1.051-5.558a2 2 0 0"
             + " 0-1.594-1.594l-5.558-1.051a1 1 0 0 1 0-1.966l5.558-1.051a2 2 0 0 0"
@@ -610,7 +724,13 @@ export component Icon inherits Rectangle {
     // lucide/eye
     if root.glyph == Glyph.eye: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0"
+        commands: Theme.host.active
+            ? "M21.54 11.04C21.85 11.47 22 11.68 22 12C22 12.31 21.85 12.53 21.54 12.95C20.18 14.87"
+            + " 16.69 19 12 19C7.31 19 3.82 14.87 2.46 12.95C2.15 12.53 2 12.31 2 12C2 11.68 2.15"
+            + " 11.47 2.46 11.04C3.82 9.13 7.31 5 12 5C16.69 5 20.18 9.13 21.54 11.04Z M15 12C15"
+            + " 10.34 13.66 9 12 9C10.34 9 9 10.34 9 12C9 13.66 10.34 15 12 15C13.66 15 15 13.66 15"
+            + " 12Z"
+            : "M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0"
             + " 1 0 .696 10.75 10.75 0 0 1-19.876 0 M9 12a3 3 0 1 0 6 0a3 3 0 1 0"
             + " -6 0";
     }
@@ -618,7 +738,13 @@ export component Icon inherits Rectangle {
     // lucide/eye-off
     if root.glyph == Glyph.eye-off: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696"
+        commands: Theme.host.active
+            ? "M21.54 11.04C21.85 11.47 22 11.68 22 12C22 12.31 21.85 12.53 21.54 12.95C20.18 14.87"
+            + " 16.69 19 12 19C7.31 19 3.82 14.87 2.46 12.95C2.15 12.53 2 12.31 2 12C2 11.68 2.15"
+            + " 11.47 2.46 11.04C3.82 9.13 7.31 5 12 5C16.69 5 20.18 9.13 21.54 11.04Z M15 12C15"
+            + " 10.34 13.66 9 12 9C10.34 9 9 10.34 9 12C9 13.66 10.34 15 12 15C13.66 15 15 13.66 15"
+            + " 12Z M4 4L20 20"
+            : "M10.733 5.076a10.744 10.744 0 0 1 11.205 6.575 1 1 0 0 1 0 .696"
             + " 10.747 10.747 0 0 1-1.444 2.49 M14.084 14.158a3 3 0 0"
             + " 1-4.242-4.242 M17.479 17.499a10.75 10.75 0 0 1-15.417-5.151 1 1 0"
             + " 0 1 0-.696 10.75 10.75 0 0 1 4.446-5.143 M2 2l20 20";
@@ -627,7 +753,11 @@ export component Icon inherits Rectangle {
     // lucide/lock
     if root.glyph == Glyph.lock: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2"
+        commands: Theme.host.active
+            ? "M7.5 10L16.5 10A3 3 0 0 1 19.5 13L19.5 18A3 3 0 0 1 16.5 21L7.5 21A3 3 0 0 1 4.5"
+            + " 18L4.5 13A3 3 0 0 1 7.5 10Z M8 10L8 7C8 4.79 9.79 3 12 3C14.21 3 16 4.79 16 7L16"
+            + " 10M12 14.5L12 16.5"
+            : "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2"
             + " 0 0 1 2 -2Z M7 11V7a5 5 0 0 1 10 0v4";
     }
 
@@ -636,7 +766,14 @@ export component Icon inherits Rectangle {
     // lucide/lock-open
     if root.glyph == Glyph.unlock: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2"
+        commands: Theme.host.active
+            ? "M13.5 9L10.5 9C8.16 9 6.99 9 6.11 9.47C5.41 9.84 4.84 10.42 4.47 11.11C3.99 12 3.99"
+            + " 13.17 4 15.5C4 17.84 4 19 4.47 19.89C4.84 20.58 5.41 21.15 6.11 21.53C6.99 22 8.16"
+            + " 22 10.5 22L13.5 22C15.83 22 17 22 17.88 21.53C18.58 21.15 19.15 20.58 19.52"
+            + " 19.89C20 19 20 17.83 20 15.5C20 13.16 20 12 19.52 11.11C19.15 10.42 18.58 9.84"
+            + " 17.88 9.47C17 9 15.83 9 13.5 9Z M7.5 9L7.5 6.5C7.5 4.01 9.51 2 12 2C13.95 2 15.38"
+            + " 3.25 16 5"
+            : "M5 11h14a2 2 0 0 1 2 2v7a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-7a2 2"
             + " 0 0 1 2 -2Z M7 11V7a5 5 0 0 1 9.9-1";
     }
 
@@ -665,7 +802,12 @@ export component Icon inherits Rectangle {
     // lucide/trash-2
     if root.glyph == Glyph.trash: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M10 11v6 M14 11v6 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M3 6h18"
+        commands: Theme.host.active
+            ? "M18.85 16.37L19.5 6L4.5 6L5.15 16.37C5.31 19.04 5.4 20.37 6.26 21.19C7.13 22 8.46 22"
+            + " 11.14 22L12.86 22C15.53 22 16.87 22 17.73 21.19C18.6 20.37 18.68 19.04 18.85 16.37Z"
+            + " M15.5 6L21 6 M15.5 6L15.37 4.98C15.16 3.28 13.71 2 12 2C10.29 2 8.84 3.28 8.63"
+            + " 4.98L8.5 6 M15.5 6L8.5 6 M3 6L8.5 6 M9.5 11L9.5 17 M14.5 11L14.5 17"
+            : "M10 11v6 M14 11v6 M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6 M3 6h18"
             + " M8 6V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2";
     }
 
@@ -680,7 +822,11 @@ export component Icon inherits Rectangle {
     // lucide/upload
     if root.glyph == Glyph.export: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M12 3v12 M17 8l-5-5-5 5 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4";
+        commands: Theme.host.active
+            ? "M3 17C3 17.93 3 18.39 3.1 18.78C3.38 19.81 4.19 20.62 5.22 20.9C5.6 21 6.07 21 7"
+            + " 21L17 21C17.93 21 18.39 21 18.78 20.9C19.81 20.62 20.62 19.81 20.9 18.78C21 18.39"
+            + " 21 17.93 21 17 M16.5 7.5C16.5 7.5 13.19 3 12 3C10.81 3 7.5 7.5 7.5 7.5 M12 4L12 16"
+            : "M12 3v12 M17 8l-5-5-5 5 M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4";
     }
 
     // Three sliders, deliberately not a cog: a ring with rays is a sun in all
@@ -724,7 +870,11 @@ export component Icon inherits Rectangle {
     // lucide/mic
     if root.glyph == Glyph.mic: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"
+        commands: Theme.host.active
+            ? "M7 6.5C7 4.01 9.01 2 11.5 2C13.98 2 16 4.01 16 6.5L16 11.5C16 13.98 13.98 16 11.5"
+            + " 16C9.01 16 7 13.98 7 11.5L7 6.5Z M11.5 19L11.08 19C7.57 19 4.58 16.46 4 13 M11.5"
+            + " 19L11.92 19C15.43 19 18.42 16.46 19 13 M11.5 19L11.5 22"
+            : "M12 2a3 3 0 0 0-3 3v7a3 3 0 0 0 6 0V5a3 3 0 0 0-3-3z"
             + " M19 10v2a7 7 0 0 1-14 0v-2 M12 19v3";
     }
 
@@ -737,7 +887,14 @@ export component Icon inherits Rectangle {
     // lucide/volume-2
     if root.glyph == Glyph.volume: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1"
+        commands: Theme.host.active
+            ? "M14 14.81L14 9.19C14 6.04 14 4.47 13.07 4.08C12.15 3.69 11.06 4.8 8.88 7.02C7.75"
+            + " 8.17 7.11 8.43 5.5 8.43C4.1 8.43 3.4 8.43 2.9 8.77C1.85 9.49 2.01 10.88 2.01"
+            + " 12C2.01 13.12 1.85 14.51 2.9 15.23C3.4 15.57 4.1 15.57 5.5 15.57C7.11 15.57 7.75"
+            + " 15.83 8.88 16.98C11.06 19.2 12.15 20.31 13.07 19.92C14 19.53 14 17.96 14 14.81Z M17"
+            + " 9C17.62 9.82 18 10.86 18 12C18 13.14 17.62 14.18 17 15 M20 7C21.25 8.37 22 10.11 22"
+            + " 12C22 13.89 21.25 15.63 20 17"
+            : "M11 4.702a.705.705 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1"
             + " 5.416 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1"
             + " .997.413l3.383 3.384A.705.705 0 0 0 11 19.298z M16 9a5 5 0 0 1 0 6"
             + " M19.364 18.364a9 9 0 0 0 0-12.728";
@@ -746,7 +903,14 @@ export component Icon inherits Rectangle {
     // lucide/volume-x
     if root.glyph == Glyph.volume-off: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416"
+        commands: Theme.host.active
+            ? "M14 14.81L14 9.19C14 6.04 14 4.47 13.07 4.08C12.15 3.69 11.06 4.8 8.88 7.02C7.75"
+            + " 8.17 7.11 8.43 5.5 8.43C4.1 8.43 3.4 8.43 2.9 8.77C1.85 9.49 2.01 10.88 2.01"
+            + " 12C2.01 13.12 1.85 14.51 2.9 15.23C3.4 15.57 4.1 15.57 5.5 15.57C7.11 15.57 7.75"
+            + " 15.83 8.88 16.98C11.06 19.2 12.15 20.31 13.07 19.92C14 19.53 14 17.96 14 14.81Z M17"
+            + " 9C17.62 9.82 18 10.86 18 12C18 13.14 17.62 14.18 17 15 M20 7C21.25 8.37 22 10.11 22"
+            + " 12C22 13.89 21.25 15.63 20 17 M3.6 20.4L20.4 3.6"
+            : "M11 4.702a.7.7 0 0 0-1.203-.498L6.413 7.587A1.4 1.4 0 0 1 5.416"
             + " 8H3a1 1 0 0 0-1 1v6a1 1 0 0 0 1 1h2.416a1.4 1.4 0 0 1"
             + " .997.413l3.383 3.384A.7.7 0 0 0 11 19.298z M16.5 14.5l5-5 M16.5"
             + " 9.5l5 5";
@@ -755,7 +919,12 @@ export component Icon inherits Rectangle {
     // lucide/film
     if root.glyph == Glyph.film: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2"
+        commands: Theme.host.active
+            ? "M2.5 12C2.5 7.52 2.5 5.28 3.89 3.89C5.28 2.5 7.52 2.5 12 2.5C16.48 2.5 18.72 2.5"
+            + " 20.11 3.89C21.5 5.28 21.5 7.52 21.5 12C21.5 16.48 21.5 18.72 20.11 20.11C18.72 21.5"
+            + " 16.48 21.5 12 21.5C7.52 21.5 5.28 21.5 3.89 20.11C2.5 18.72 2.5 16.48 2.5 12Z M2.5"
+            + " 7L21.5 7 M2.5 17L21.5 17 M12 17L12 7 M8 7L8 3 M16 7L16 3 M8 21L8 17 M16 21L16 17"
+            : "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2"
             + " 2 0 0 1 2 -2Z M7 3v18 M3 7.5h4 M3 12h18 M3 16.5h4 M17 3v18 M17"
             + " 7.5h4 M17 16.5h4";
     }
@@ -763,14 +932,30 @@ export component Icon inherits Rectangle {
     // lucide/music
     if root.glyph == Glyph.music: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M9 18V5l12-2v13 M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M15 16a3 3 0 1"
+        commands: Theme.host.active
+            ? "M6.5 22C8.43 22 10 20.43 10 18.5C10 16.57 8.43 15 6.5 15C4.57 15 3 16.57 3 18.5C3"
+            + " 20.43 4.57 22 6.5 22Z M18 19C19.66 19 21 17.66 21 16C21 14.34 19.66 13 18 13C16.34"
+            + " 13 15 14.34 15 16C15 17.66 16.34 19 18 19Z M10 18.5L10 7C10 6.08 10 5.61 10.26"
+            + " 5.33C10.53 5.04 11.02 5 12 4.91C16.02 4.57 18.91 3.26 20.35 2.41C20.65 2.24 20.8"
+            + " 2.15 20.9 2.21C21 2.26 21 2.43 21 2.77L21 16 M10 10C15.87 10 19.78 7.67 21 7"
+            : "M9 18V5l12-2v13 M3 18a3 3 0 1 0 6 0a3 3 0 1 0 -6 0 M15 16a3 3 0 1"
             + " 0 6 0a3 3 0 1 0 -6 0";
     }
 
     // lucide/image
     if root.glyph == Glyph.image: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2"
+        commands: Theme.host.active
+            ? "M3 16L7.47 11.53C7.81 11.19 8.27 11 8.75 11C9.23 11 9.69 11.19 10.03 11.53L14 15.5"
+            + " M15.5 17L14 15.5 M21 16L18.53 13.53C18.19 13.19 17.73 13 17.25 13C16.77 13 16.31"
+            + " 13.19 15.97 13.53L14 15.5 M15.5 8C15.78 8 16 7.78 16 7.5C16 7.22 15.78 7 15.5 7"
+            + " M15.5 8C15.22 8 15 7.78 15 7.5C15 7.22 15.22 7 15.5 7 M15.5 8L15.5 7 M3.7 19.75C2.5"
+            + " 18.34 2.5 16.23 2.5 12C2.5 7.77 2.5 5.65 3.7 4.25C3.87 4.05 4.05 3.87 4.25 3.7C5.65"
+            + " 2.5 7.77 2.5 12 2.5C16.23 2.5 18.34 2.5 19.75 3.7C19.95 3.87 20.13 4.05 20.3"
+            + " 4.25C21.5 5.65 21.5 7.77 21.5 12C21.5 16.23 21.5 18.34 20.3 19.75C20.13 19.95 19.95"
+            + " 20.13 19.75 20.3C18.34 21.5 16.23 21.5 12 21.5C7.77 21.5 5.65 21.5 4.25 20.3C4.05"
+            + " 20.13 3.87 19.95 3.7 19.75Z"
+            : "M5 3h14a2 2 0 0 1 2 2v14a2 2 0 0 1 -2 2h-14a2 2 0 0 1 -2 -2v-14a2"
             + " 2 0 0 1 2 -2Z M7 9a2 2 0 1 0 4 0a2 2 0 1 0 -4 0 M21"
             + " 15l-3.086-3.086a2 2 0 0 0-2.828 0L6 21";
     }
@@ -779,7 +964,16 @@ export component Icon inherits Rectangle {
     // lucide/blend
     if root.glyph == Glyph.transition: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M8 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M2 15a7 7 0 1 0 14 0a7 7 0 1 0"
+        commands: Theme.host.active
+            ? "M2 6C2 4.6 2 3.9 2.27 3.36C2.51 2.89 2.89 2.51 3.36 2.27C3.9 2 4.6 2 6 2C7.4 2 8.1 2"
+            + " 8.63 2.27C9.11 2.51 9.49 2.89 9.73 3.36C10 3.9 10 4.6 10 6L10 18C10 19.4 10 20.1"
+            + " 9.73 20.63C9.49 21.11 9.11 21.49 8.63 21.73C8.1 22 7.4 22 6 22C4.6 22 3.9 22 3.36"
+            + " 21.73C2.89 21.49 2.51 21.11 2.27 20.63C2 20.1 2 19.4 2 18L2 6Z M16 22C18.34 22"
+            + " 19.51 22 20.36 21.46C20.81 21.18 21.18 20.81 21.46 20.36C22 19.51 22 18.34 22 16L22"
+            + " 8C22 5.66 22 4.49 21.46 3.64C21.18 3.19 20.81 2.82 20.36 2.54C19.51 2 18.34 2 16 2"
+            + " M18 12L10 12 M18 12C18 11.3 16.01 9.99 15.5 9.5 M18 12C18 12.7 16.01 14.01 15.5"
+            + " 14.5"
+            : "M8 9a7 7 0 1 0 14 0a7 7 0 1 0 -14 0 M2 15a7 7 0 1 0 14 0a7 7 0 1 0"
             + " -14 0";
     }
 
@@ -805,7 +999,13 @@ export component Icon inherits Rectangle {
     // lucide's rotate-ccw: the arrow every panel means by "put it back".
     if root.glyph == Glyph.reset: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5";
+        commands: Theme.host.active
+            ? "M3.99 2L3.99 5.13C3.99 5.43 4.36 5.56 4.55 5.33C6.38 3.29 9.04 2 12 2C17.52 2 21.99"
+            + " 6.48 21.99 12C21.99 15.96 19.69 19.38 16.36 21 M11.73 22C12.19 22 12.65 21.97 13.1"
+            + " 21.91 M2.26 8.67C2.14 9.06 2.06 9.47 1.99 9.87 M2.03 13.54C2.1 13.94 2.19 14.33 2.3"
+            + " 14.72 M3.82 18C4.06 18.35 4.32 18.69 4.6 19.01 M7.42 21.36C7.77 21.56 8.14 21.75"
+            + " 8.52 21.91"
+            : "M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8M3 3v5h5";
     }
 
     if root.glyph == Glyph.keyframe: Stroked {
@@ -854,14 +1054,22 @@ export component Icon inherits Rectangle {
     // lucide/expand
     if root.glyph == Glyph.full-screen: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M15 15l6 6 M15 9l6-6 M21 16v5h-5 M21 8V3h-5 M3 16v5h5 M3 21l6-6"
+        commands: Theme.host.active
+            ? "M8 3.1C8 3.1 4.03 2.74 3.39 3.39C2.74 4.03 3.1 8 3.1 8 M8 20.9C8 20.9 4.03 21.26"
+            + " 3.39 20.61C2.74 19.97 3.1 16 3.1 16 M16 3.1C16 3.1 19.97 2.74 20.61 3.39C21.26 4.03"
+            + " 20.9 8 20.9 8 M16 20.9C16 20.9 19.97 21.26 20.61 20.61C21.26 19.97 20.9 16 20.9 16"
+            + " M14.01 10L20.06 3.95 M10 14L3.64 20.38 M10 10L3.84 3.86 M13.98 14L20.53 20.5"
+            : "M15 15l6 6 M15 9l6-6 M21 16v5h-5 M21 8V3h-5 M3 16v5h5 M3 21l6-6"
             + " M3 8V3h5 M9 9L3 3";
     }
 
     // lucide/crop
     if root.glyph == Glyph.crop: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M6 2v14a2 2 0 0 0 2 2h14 M18 22V8a2 2 0 0 0-2-2H2";
+        commands: Theme.host.active
+            ? "M4 2L4 4 M22 20L20 20 M16.5 20L10 20C7.17 20 5.76 20 4.88 19.12C4 18.24 4 16.83 4"
+            + " 14L4 7.5 M20 22L20 12C20 8.23 20 6.34 18.83 5.17C17.66 4 15.77 4 12 4L2 4"
+            : "M6 2v14a2 2 0 0 0 2 2h14 M18 22V8a2 2 0 0 0-2-2H2";
     }
 
     // The four coming back in — the picture gives the screen back.
@@ -882,7 +1090,13 @@ export component Icon inherits Rectangle {
     // lucide/mouse-pointer-2
     if root.glyph == Glyph.pointer: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0"
+        fill: Theme.host.active ? root.tint : Colors.transparent;
+        commands: Theme.host.active
+            ? "M9.8 4.63L15.84 6.99C19.32 8.35 21.06 9.03 21 10.11C20.94 11.19 19.12 11.69 15.49"
+            + " 12.68C14.41 12.97 13.87 13.12 13.5 13.5C13.12 13.87 12.97 14.41 12.68 15.49C11.69"
+            + " 19.12 11.19 20.94 10.11 21C9.03 21.06 8.35 19.32 6.99 15.84L4.63 9.8C3.2 6.16 2.49"
+            + " 4.34 3.41 3.41C4.34 2.49 6.16 3.2 9.8 4.63Z"
+            : "M4.037 4.688a.495.495 0 0 1 .651-.651l16 6.5a.5.5 0 0"
             + " 1-.063.947l-6.124 1.58a2 2 0 0 0-1.438 1.435l-1.579 6.126a.5.5 0 0"
             + " 1-.947.063z";
     }
@@ -899,19 +1113,30 @@ export component Icon inherits Rectangle {
     // by "take it back" and "put it back", one the mirror of the other.
     if root.glyph == Glyph.undo: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M9 14 4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5"
+        commands: Theme.host.active
+            ? "M3 8L15 8C18.31 8 21 10.69 21 14C21 17.31 18.31 20 15 20L11 20 M7 12L3 8L7 4"
+            : "M9 14 4 9l5-5 M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5a5.5 5.5 0 0 1-5.5"
             + " 5.5H11";
     }
     if root.glyph == Glyph.redo: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M15 14l5-5-5-5 M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5"
+        commands: Theme.host.active
+            ? "M20.99 8L8.99 8C5.68 8 2.99 10.69 2.99 14C2.99 17.31 5.68 20 8.99 20L12.99 20 M16.99"
+            + " 4L18.15 4.88C20.04 6.32 20.99 7.04 20.99 8C20.99 8.96 20.04 9.68 18.15 11.12L16.99"
+            + " 12"
+            : "M15 14l5-5-5-5 M20 9H9.5A5.5 5.5 0 0 0 4 14.5A5.5 5.5 0 0 0 9.5"
             + " 20H13";
     }
 
     // lucide/square-split-horizontal
     if root.glyph == Glyph.split: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M12 2v20 M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3 M8 21H5a2 2 0 0"
+        commands: Theme.host.active
+            ? "M2.99 6C2.99 7.66 4.33 9 5.99 9C7.65 9 8.99 7.66 8.99 6C8.99 4.34 7.65 3 5.99 3C4.33"
+            + " 3 2.99 4.34 2.99 6Z M8.99 8L20.99 19 M8.99 16L12.99 12 M2.99 18C2.99 19.66 4.33 21"
+            + " 5.99 21C7.65 21 8.99 19.66 8.99 18C8.99 16.34 7.65 15 5.99 15C4.33 15 2.99 16.34"
+            + " 2.99 18Z M15.49 9.5L20.99 4"
+            : "M12 2v20 M16 3h3a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-3 M8 21H5a2 2 0 0"
             + " 1-2-2V5a2 2 0 0 1 2-2h3";
     }
 
@@ -943,7 +1168,11 @@ export component Icon inherits Rectangle {
 
     if root.glyph == Glyph.magnet: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M12 15l4 4 M2.352 10.648a1.205 1.205 0 0 0 0 1.704l2.296"
+        commands: Theme.host.active
+            ? "M5.5 4.5L5.5 12.5C5.5 16.09 8.41 19 12 19C15.59 19 18.5 16.09 18.5 12.5L18.5"
+            + " 4.5L14.5 4.5L14.5 12.5C14.5 13.88 13.38 15 12 15C10.62 15 9.5 13.88 9.5 12.5L9.5"
+            + " 4.5ZM5.5 8L9.5 8M14.5 8L18.5 8"
+            : "M12 15l4 4 M2.352 10.648a1.205 1.205 0 0 0 0 1.704l2.296"
             + " 2.296a1.205 1.205 0 0 0 1.704 0l6.029-6.029a1 1 0 1 1 3 3l-6.029"
             + " 6.029a1.205 1.205 0 0 0 0 1.704l2.296 2.296a1.205 1.205 0 0 0"
             + " 1.704 0l6.365-6.367A1 1 0 0 0 8.716 4.282z M5 8l4 4";
@@ -961,7 +1190,13 @@ export component Icon inherits Rectangle {
     // the main one.
     if root.glyph == Glyph.link: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
+        commands: Theme.host.active
+            ? "M9.14 10.69L9.35 10.48C11.33 8.5 14.54 8.5 16.52 10.48C18.49 12.46 18.49 15.67 16.52"
+            + " 17.65L13.65 20.52C11.67 22.49 8.46 22.49 6.48 20.52C4.5 18.54 4.5 15.33 6.48"
+            + " 13.35L6.95 12.88 M17.05 11.11L17.52 10.65C19.49 8.67 19.49 5.46 17.52 3.48C15.54"
+            + " 1.5 12.33 1.5 10.35 3.48L7.48 6.35C5.5 8.33 5.5 11.54 7.48 13.52C9.46 15.49 12.67"
+            + " 15.49 14.65 13.52L14.86 13.31"
+            : "M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"
             + " M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71";
     }
 
@@ -1002,19 +1237,31 @@ export component Icon inherits Rectangle {
     // lucide/audio-lines
     if root.glyph == Glyph.waveform: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M2 10v3 M6 6v11 M10 3v18 M14 8v7 M18 5v13 M22 10v3";
+        commands: Theme.host.active
+            ? "M4 9L4 15 M8 3L8 21 M12 6L12 18 M16 9L16 15 M20 7L20 17"
+            : "M2 10v3 M6 6v11 M10 3v18 M14 8v7 M18 5v13 M22 10v3";
     }
 
     // lucide/type
     if root.glyph == Glyph.text-mark: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M12 4v16 M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2 M9 20h6";
+        commands: Theme.host.active
+            ? "M15 21L9 21 M12 3L12 21 M12 3C13.39 3 15.17 3.03 16.59 3.18C17.19 3.24 17.49 3.27"
+            + " 17.75 3.38C18.31 3.6 18.75 4.1 18.92 4.68C19 4.95 19 5.27 19 5.9 M12 3C10.61 3 8.83"
+            + " 3.03 7.41 3.18C6.81 3.24 6.51 3.27 6.24 3.38C5.69 3.6 5.25 4.1 5.08 4.68C5 4.95 5"
+            + " 5.27 5 5.9"
+            : "M12 4v16 M4 7V5a1 1 0 0 1 1-1h14a1 1 0 0 1 1 1v2 M9 20h6";
     }
 
     // lucide/captions
     if root.glyph == Glyph.captions: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
+        commands: Theme.host.active
+            ? "M2.5 12C2.5 7.52 2.5 5.28 3.89 3.89C5.28 2.5 7.52 2.5 12 2.5C16.48 2.5 18.72 2.5"
+            + " 20.11 3.89C21.5 5.28 21.5 7.52 21.5 12C21.5 16.48 21.5 18.72 20.11 20.11C18.72 21.5"
+            + " 16.48 21.5 12 21.5C7.52 21.5 5.28 21.5 3.89 20.11C2.5 18.72 2.5 16.48 2.5 12Z M18"
+            + " 18L10 18 M18 14L15 14 M12 14L10 14"
+            : "M5 5h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2Z"
             + " M7 15h4 M15 15h2 M7 11h2 M13 11h4";
     }
 
@@ -1051,14 +1298,24 @@ export component Icon inherits Rectangle {
     // lucide/skip-back
     if root.glyph == Glyph.skip-back: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029"
+        commands: Theme.host.active
+            ? "M8.06 12.63C8.32 13.84 9.67 14.71 12.38 16.45C15.32 18.34 16.8 19.29 17.99"
+            + " 18.92C18.39 18.8 18.76 18.58 19.08 18.29C20 17.42 20 15.61 20 12C20 8.39 20 6.58"
+            + " 19.08 5.71C18.76 5.42 18.39 5.2 17.99 5.08C16.8 4.71 15.32 5.66 12.38 7.55C9.67"
+            + " 9.29 8.32 10.16 8.06 11.37C7.98 11.79 7.98 12.21 8.06 12.63Z M4 4L4 20"
+            : "M17.971 4.285A2 2 0 0 1 21 6v12a2 2 0 0 1-3.029"
             + " 1.715l-9.997-5.998a2 2 0 0 1-.003-3.432z M3 20V4";
     }
 
     // lucide/skip-forward
     if root.glyph == Glyph.skip-forward: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M21 4v16 M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029"
+        commands: Theme.host.active
+            ? "M15.93 12.63C15.68 13.84 14.33 14.71 11.62 16.45C8.67 18.34 7.2 19.29 6.01"
+            + " 18.92C5.61 18.8 5.23 18.58 4.92 18.29C4 17.42 4 15.61 4 12C4 8.39 4 6.58 4.92"
+            + " 5.71C5.23 5.42 5.61 5.2 6.01 5.08C7.2 4.71 8.67 5.66 11.62 7.55C14.33 9.29 15.68"
+            + " 10.16 15.93 11.37C16.02 11.79 16.02 12.21 15.93 12.63Z M20 5L20 19"
+            : "M21 4v16 M6.029 4.285A2 2 0 0 0 3 6v12a2 2 0 0 0 3.029"
             + " 1.715l9.997-5.998a2 2 0 0 0 .003-3.432z";
     }
 
@@ -1068,14 +1325,28 @@ export component Icon inherits Rectangle {
     // lucide/play
     if root.glyph == Glyph.play: Filled {
         size: root.size; tint: root.tint;
-        commands: "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12"
+        commands: Theme.host.active
+            ? "M13.94 6.34C15.57 7.26 16.86 7.99 17.77 8.66C18.69 9.33 19.37 10.04 19.62 10.96C19.8"
+            + " 11.64 19.8 12.36 19.62 13.04C19.37 13.96 18.69 14.67 17.77 15.34C16.86 16.01 15.57"
+            + " 16.74 13.94 17.66C12.36 18.56 11.03 19.32 10.02 19.74C9 20.18 8.08 20.4 7.17"
+            + " 20.14C6.51 19.95 5.91 19.6 5.42 19.11C4.76 18.44 4.5 17.52 4.37 16.42C4.25 15.32"
+            + " 4.25 13.88 4.25 12.05L4.25 11.95C4.25 10.12 4.25 8.68 4.37 7.59C4.5 6.48 4.76 5.56"
+            + " 5.42 4.89C5.91 4.4 6.51 4.05 7.17 3.86C8.08 3.6 9 3.82 10.02 4.26C11.03 4.68 12.36"
+            + " 5.44 13.94 6.34Z"
+            : "M5 5a2 2 0 0 1 3.008-1.728l11.997 6.998a2 2 0 0 1 .003 3.458l-12"
             + " 7A2 2 0 0 1 5 19z";
     }
 
     // lucide/pause
     if root.glyph == Glyph.pause: Filled {
         size: root.size; tint: root.tint;
-        commands: "M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1"
+        commands: Theme.host.active
+            ? "M3.25 5C3.25 4.03 4.03 3.25 5 3.25L9 3.25C9.97 3.25 10.75 4.03 10.75 5L10.75"
+            + " 19C10.75 19.97 9.97 20.75 9 20.75L5 20.75C4.03 20.75 3.25 19.97 3.25 19L3.25 5Z"
+            + " M13.25 5C13.25 4.03 14.03 3.25 15 3.25L19 3.25C19.97 3.25 20.75 4.03 20.75 5L20.75"
+            + " 19C20.75 19.97 19.97 20.75 19 20.75L15 20.75C14.03 20.75 13.25 19.97 13.25 19L13.25"
+            + " 5Z"
+            : "M15 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1 -1v-16a1 1"
             + " 0 0 1 1 -1Z M6 3h3a1 1 0 0 1 1 1v16a1 1 0 0 1 -1 1h-3a1 1 0 0 1 -1"
             + " -1v-16a1 1 0 0 1 1 -1Z";
     }
@@ -1158,13 +1429,34 @@ export component Icon inherits Rectangle {
     // hand-drawn: no library carries it
     if root.glyph == Glyph.flip-h: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M 12 3 L 12 21 M 8 7 L 3 12 L 8 17 Z M 16 7 L 21 12 L 16 17 Z";
+        commands: Theme.host.active
+            ? "M6.29 14.42C7.65 13.47 8.33 12.99 8.46 12.34C8.51 12.12 8.51 11.88 8.46 11.66C8.33"
+            + " 11.01 7.65 10.53 6.29 9.58C4.65 8.42 3.83 7.85 3.15 8.03C2.92 8.1 2.7 8.22 2.52"
+            + " 8.39C2 8.88 2 9.92 2 12C2 14.08 2 15.12 2.52 15.61C2.7 15.78 2.92 15.9 3.15"
+            + " 15.96C3.83 16.15 4.65 15.57 6.29 14.42Z M17.7 9.58C16.35 10.53 15.67 11.01 15.53"
+            + " 11.66C15.49 11.88 15.49 12.12 15.53 12.34C15.67 12.99 16.35 13.47 17.7 14.42C19.35"
+            + " 15.57 20.17 16.15 20.85 15.96C21.08 15.9 21.3 15.78 21.48 15.61C22 15.12 22 14.08"
+            + " 22 12C22 9.92 22 8.88 21.48 8.39C21.3 8.22 21.08 8.1 20.85 8.03C20.17 7.85 19.35"
+            + " 8.42 17.7 9.58Z M12 14L12 10 M12 6.5L12 3 M12 21L12 17.5"
+            : "M 12 3 L 12 21 M 8 7 L 3 12 L 8 17 Z M 16 7 L 21 12 L 16 17 Z";
     }
 
     // hand-drawn: no library carries it
     if root.glyph == Glyph.flip-v: Stroked {
         size: root.size; tint: root.tint; weight: root.weight;
-        commands: "M 3 12 L 21 12 M 7 8 L 12 3 L 17 8 Z M 7 16 L 12 21 L 17 16 Z";
+        commands: Theme.host.active
+            ? "M22 12L20 12 M16 12L14 12 M9.84 9C9.25 9 8.95 9 8.68 8.92C8.32 8.82 8 8.62 7.75"
+            + " 8.35C7.56 8.14 7.43 7.88 7.17 7.34C6.53 6.07 6.21 5.43 6.23 4.91C6.27 4.22 6.65"
+            + " 3.59 7.26 3.25C7.71 3 8.42 3 9.84 3L14.12 3C15.55 3 16.26 3 16.71 3.25C17.31 3.59"
+            + " 17.7 4.22 17.73 4.91C17.76 5.43 17.44 6.07 16.8 7.34C16.53 7.88 16.4 8.14 16.21"
+            + " 8.35C15.96 8.62 15.64 8.82 15.29 8.92C15.02 9 14.72 9 14.12 9L9.84 9Z M9.84 15C9.25"
+            + " 15 8.95 15 8.68 15.08C8.32 15.18 8 15.38 7.75 15.65C7.56 15.86 7.43 16.12 7.17"
+            + " 16.66C6.53 17.93 6.21 18.57 6.23 19.09C6.27 19.78 6.65 20.41 7.26 20.75C7.71 21"
+            + " 8.42 21 9.84 21L14.12 21C15.55 21 16.26 21 16.71 20.75C17.31 20.41 17.7 19.78 17.73"
+            + " 19.09C17.76 18.57 17.44 17.93 16.8 16.66C16.53 16.12 16.4 15.86 16.21 15.65C15.96"
+            + " 15.38 15.64 15.18 15.29 15.08C15.02 15 14.72 15 14.12 15L9.84 15Z M10 12L8 12 M4"
+            + " 12L2 12"
+            : "M 3 12 L 21 12 M 7 8 L 12 3 L 17 8 Z M 7 16 L 12 21 L 17 16 Z";
     }
 
     // hand-drawn: no library carries it

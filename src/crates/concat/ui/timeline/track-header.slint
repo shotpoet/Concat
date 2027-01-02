@@ -7,6 +7,7 @@ import { Glyph, Icon } from "../icons.slint";
 import { IconButton } from "../primitives/panel.slint";
 import { ThinScrollbar } from "../primitives/scrollbar.slint";
 import { TrackData, TrackSize } from "model.slint";
+import { StudioHeader } from "studio-parts.slint";
 
 // The lane switches, in a fixed column beside the lanes.
 //
@@ -362,13 +363,30 @@ export component TrackHeaders inherits Rectangle {
             return EventResult.accept;
         }
 
-        for track[index] in root.tracks: Header {
+        for track[index] in Theme.host.active ? [] : root.tracks: Header {
             x: 0;
             y: root.ruler-height + track.top - root.track-scroll;
             width: parent.width;
             height: track.height;
             // Clipped to the stack rather than allowed to ride over the ruler,
             // which a scrolled row would otherwise do.
+            visible: self.y + track.height > root.ruler-height && self.y < root.height;
+
+            track: track;
+            removable: root.tracks.length > 1;
+
+            flag-changed(visible, muted, locked) => {
+                root.flag-changed(index, visible, muted, locked);
+            }
+            sized(size) => { root.sized(index, size); }
+            removed => { root.removed(index); }
+        }
+
+        for track[index] in Theme.host.active ? root.tracks : []: StudioHeader {
+            x: 0;
+            y: root.ruler-height + track.top - root.track-scroll;
+            width: parent.width;
+            height: track.height;
             visible: self.y + track.height > root.ruler-height && self.y < root.height;
 
             track: track;

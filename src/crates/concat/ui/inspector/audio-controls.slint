@@ -159,11 +159,11 @@ export component GainFader inherits VerticalLayout {
         Rectangle {
             y: (parent.height - self.height) / 2;
             width: parent.width;
-            height: 6px;
-            border-radius: 3px;
-            border-width: 1px;
+            height: Theme.host.active ? 4px : 6px;
+            border-radius: self.height / 2;
+            border-width: Theme.host.active ? 0px : 1px;
             border-color: Theme.line;
-            background: Theme.well;
+            background: Theme.host.active ? Theme.field-active : Theme.well;
             clip: true;
 
             Rectangle {
@@ -172,7 +172,7 @@ export component GainFader inherits VerticalLayout {
                 height: parent.height;
                 // The meters' green, whatever the accent: below unity is
                 // the safe zone of the three, as a meter colours it.
-                background: root.muted ? Theme.fg-dim : Theme.meter-low;
+                background: root.muted ? Theme.fg-dim : Theme.host.active ? Theme.fg-muted : Theme.meter-low;
             }
             // Past unity is boost: the meters' amber, not the accent; past
             // +12 dB, the meters' red - a boost most sound cannot take
@@ -203,12 +203,12 @@ export component GainFader inherits VerticalLayout {
         Rectangle {
             x: fader.grip-x - self.width / 2;
             y: (parent.height - self.height) / 2;
-            width: 13px;
-            height: touch.pressed ? 24px : touch.has-hover ? 22px : 20px;
-            border-radius: Theme.r-xs;
-            border-width: 1px;
+            width: Theme.host.active ? 12px : 13px;
+            height: Theme.host.active ? 12px : touch.pressed ? 24px : touch.has-hover ? 22px : 20px;
+            border-radius: Theme.host.active ? 6px : Theme.r-xs;
+            border-width: Theme.host.active ? 0px : 1px;
             border-color: Theme.grip-edge;
-            background: touch.pressed ? Theme.grip-active : Theme.grip;
+            background: Theme.host.active ? Theme.fg : touch.pressed ? Theme.grip-active : Theme.grip;
             drop-shadow-blur: 3px;
             drop-shadow-offset-y: 1px;
             drop-shadow-color: Theme.grip-edge;
@@ -216,7 +216,7 @@ export component GainFader inherits VerticalLayout {
             animate height, background { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
             // A centre line on the cap, as a fader's has.
-            Rectangle {
+            if !Theme.host.active: Rectangle {
                 x: (parent.width - self.width) / 2;
                 y: 4px;
                 width: 1px;
@@ -374,7 +374,7 @@ component FadePane inherits Rectangle {
         width: root.width;
         height: root.height - root.top;
         commands: root.wave;
-        tint: Theme.wave;
+        tint: Theme.host.active ? Theme.host.sound-ink.with-alpha(0.55) : Theme.wave;
     }
 
     // What the fade takes away, shaded over the sound it takes it from.
@@ -404,7 +404,7 @@ component FadePane inherits Rectangle {
         viewbox-height: root.h;
         // The level in the meters' green, as the sound under it is drawn,
         // not the accent: it is the sound's level, not a choice made.
-        stroke: Theme.meter-low;
+        stroke: Theme.host.active ? Theme.host.sound-ink : Theme.meter-low;
         stroke-width: 1.5px;
         // No fade is a level flat to the edge, not a drop down it.
         commands: root.share <= 0 ? "M 0 \{root.t} L \{root.w} \{root.t}"
@@ -419,7 +419,7 @@ component FadePane inherits Rectangle {
         width: touch.pressed ? 13px : 11px;
         height: self.width;
         border-radius: self.width / 2;
-        background: Theme.meter-low;
+        background: Theme.host.active ? Theme.host.sound-ink : Theme.meter-low;
         border-width: 2px;
         border-color: Theme.well;
     }

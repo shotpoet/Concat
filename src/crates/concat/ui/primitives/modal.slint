@@ -413,25 +413,32 @@ export component Button inherits Rectangle {
     property <color> danger-wash: Theme.danger-wash;
     property <color> danger-edge: Theme.danger-edge;
 
-    min-height: root.large ? 34px : 28px;
-    max-height: root.large ? 34px : 28px;
+    /// 嵌入模式的主按钮用正文色作底色
+    property <bool> solid: Theme.host.active && root.primary && !root.danger;
+    /// 嵌入模式的按钮高 32，与输入框相同
+    property <length> tall: root.large ? 34px : Theme.host.active ? 32px : 28px;
+
+    min-height: root.tall;
+    max-height: root.tall;
     horizontal-stretch: root.block ? 1 : 0;
     // From the label's *preferred* width, never its actual one: the layout
     // below sizes the label from this button's width, so reading back the
     // result is a loop.
     min-width: root.block ? 0px
-        : root.square ? (root.large ? 34px : 28px)
+        : root.square ? root.tall
         : text.preferred-width + root.mark + root.gap + (root.away ? 18px : 0px) + (root.large ? 32px : 24px);
-    max-width: root.square ? (root.large ? 34px : 28px) : 100000px;
+    max-width: root.square ? root.tall : 100000px;
     border-radius: root.large ? Theme.r-md : Theme.r;
     opacity: root.enabled ? 1.0 : 0.45;
     border-width: root.ghost ? 0px : 1px;
     border-color: root.primary && root.danger ? Theme.danger
+        : root.solid ? Colors.transparent
         : root.primary ? (root.lit ? Theme.accent-hover : Theme.accent)
         : (root.danger && root.lit) ? root.danger-edge
         : root.lit ? Theme.line-strong
         : Theme.button-line;
     background: root.primary && root.danger ? (root.lit ? Theme.danger.brighter(12%) : Theme.danger)
+        : root.solid ? Theme.fg.with-alpha(root.lit && touch.pressed ? 0.8 : root.lit ? 0.88 : 1)
         : root.primary ? (root.lit && touch.pressed ? Theme.accent-active : root.lit ? Theme.accent-hover : Theme.accent)
         : root.ghost ? (root.lit ? Theme.field : Colors.transparent)
         : (root.danger && root.lit) ? root.danger-wash
@@ -442,6 +449,7 @@ export component Button inherits Rectangle {
     animate background, border-color { duration: 100ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
     property <brush> ink: root.primary && root.danger ? Theme.on-scrim
+        : root.solid ? Theme.host.inverse
         : root.primary ? Theme.on-accent
         : root.ghost ? (root.lit ? Theme.fg : Theme.fg-muted)
         : Theme.fg;
@@ -819,20 +827,21 @@ export component DialogSection inherits VerticalLayout {
                 alignment: center;
 
                 Rectangle {
-                    width: 30px;
-                    height: 17px;
+                    width: Theme.host.active ? 32px : 30px;
+                    height: Theme.host.active ? 20px : 17px;
                     border-radius: Theme.host.active ? self.height / 2 : Theme.r-sm;
-                    background: root.on ? Theme.accent : Theme.field-active;
+                    background: root.on ? (Theme.host.active ? Theme.fg : Theme.accent)
+                        : Theme.host.active ? Theme.line-strong : Theme.field-active;
 
                     animate background { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
 
                     Rectangle {
                         x: root.on ? parent.width - self.width - 2px : 2px;
                         y: (parent.height - self.height) / 2;
-                        width: 13px;
-                        height: 13px;
+                        width: Theme.host.active ? 16px : 13px;
+                        height: self.width;
                         border-radius: Theme.host.active ? self.height / 2 : Theme.r-xs;
-                        background: Theme.on-accent;
+                        background: Theme.host.active ? Theme.panel : Theme.on-accent;
 
                         animate x { duration: 120ms; easing: cubic-bezier(0.4, 0, 0.2, 1); }
                     }
@@ -923,14 +932,15 @@ export component Field inherits Rectangle {
     // and max, and a bare `height` is none of those. Without a max the row
     // stretches this to whatever the tallest thing beside it made it, which is
     // exactly what left the field taller than the Browse button next to it.
-    min-height: 28px;
-    max-height: 28px;
+    min-height: Theme.host.active ? 32px : 28px;
+    max-height: self.min-height;
     horizontal-stretch: 1;
     border-top-left-radius: root.radius-left;
     border-bottom-left-radius: root.radius-left;
     border-top-right-radius: root.radius-right;
     border-bottom-right-radius: root.radius-right;
-    background: input.has-focus ? Theme.field
+    background: Theme.host.active ? Theme.input
+        : input.has-focus ? Theme.field
         : touch.has-hover ? Theme.field-hover
         : Theme.field;
     border-width: 1px;

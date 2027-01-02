@@ -28,9 +28,38 @@ import { ContextMenu, MenuItemData } from "../primitives/context-menu.slint";
 // three properties on `Clip`, because the drop ghost is not a Clip and still
 // has to be painted as the clip it is about to become — and a ghost that is
 // the wrong colour is worse than no ghost.
+/// 嵌入模式的播放头顶端，尖端在 x 轴 7px 处
+export component PlayheadCap inherits Path {
+    width: 14px;
+    height: 18px;
+    viewbox-width: 14;
+    viewbox-height: 18;
+    fill: Theme.playhead;
+    commands: "M3 0L11 0A3 3 0 0 1 14 3L14 10.6A3 3 0 0 1 13.1 12.7L8.4 17.4A2 2 0 0 1 5.6 17.4"
+        + "L0.9 12.7A3 3 0 0 1 0 10.6L0 3A3 3 0 0 1 3 0Z";
+}
+
 global Paint {
+    pure function sounds(kind: ClipKind) -> bool {
+        return kind == ClipKind.audio || kind == ClipKind.sound-layer;
+    }
+    pure function speaks(kind: ClipKind) -> bool {
+        return kind == ClipKind.text || kind == ClipKind.shape;
+    }
+    /// 嵌入模式的片段底色，标题行与主体同色
+    pure function ground(kind: ClipKind) -> color {
+        return root.sounds(kind) ? Theme.host.sound
+            : root.speaks(kind) ? Theme.host.words : Theme.host.picture;
+    }
+    /// 片段标题与波形的颜色
+    public pure function ink(kind: ClipKind) -> color {
+        return !Theme.host.active ? Theme.clip-ink
+            : root.sounds(kind) ? Theme.host.sound-ink
+            : root.speaks(kind) ? Theme.host.words-ink : Theme.host.picture-ink;
+    }
     public pure function mark(kind: ClipKind) -> color {
-        return kind == ClipKind.audio ? Theme.kind-audio
+        return Theme.host.active ? root.ground(kind)
+            : kind == ClipKind.audio ? Theme.kind-audio
             : kind == ClipKind.image ? Theme.kind-image
             : kind == ClipKind.text ? Theme.kind-text
             : kind == ClipKind.filter ? Theme.kind-filter
@@ -42,7 +71,8 @@ global Paint {
             : Theme.kind-video;
     }
     public pure function well(kind: ClipKind) -> color {
-        return kind == ClipKind.audio ? Theme.kind-audio-well
+        return Theme.host.active ? root.ground(kind)
+            : kind == ClipKind.audio ? Theme.kind-audio-well
             : kind == ClipKind.image ? Theme.kind-image-well
             : kind == ClipKind.text ? Theme.kind-text-well
             : kind == ClipKind.filter ? Theme.kind-filter-well
@@ -198,11 +228,16 @@ component Clip inherits Rectangle {
         || Paint.over-picture(root.item.kind)
         || root.item.kind == ClipKind.sound-layer
         || root.item.kind == ClipKind.shape;
-    property <length> header-h: root.all-strip ? root.height : 17px;
+    property <length> header-h: root.all-strip ? root.height : Theme.host.active ? 22px : 17px;
     /// An all-strip clip wears its kind's mark before its name, the way a
     /// look or a title is told from a sound on the lanes at a glance.
     property <bool> marked: root.all-strip;
-    property <length> text-x: root.marked ? 22px : 7px;
+    property <length> text-x: Theme.host.active ? (root.marked ? 30px : 8px) : root.marked ? 22px : 7px;
+    /// 嵌入模式下选中的片段整块用强调色
+    property <bool> lit: Theme.host.active && root.item.selected;
+    property <color> ink: root.lit ? Theme.on-scrim : Paint.ink(root.item.kind);
+    /// 缩略图与片段边缘的间距
+    property <length> inset: Theme.host.active ? 4px : 0px;
     /// The `fx` chip: a square sized to the strip it sits in, capped so a
     /// tall filter bar wears a rounded square and not a tall pill. A video
     /// header is too short for a square the word fits, so there it keeps
@@ -273,9 +308,11 @@ component Clip inherits Rectangle {
     in property <bool> locked;
 
     // 裁切只作用于片段内部图像，缩放和淡化手柄保留完整的命中范围
-    property <length> corner: Math.max(0px, Math.min(Theme.r-sm, root.width / 2, root.height / 2));
+    property <length> corner: Math.max(0px, Math.min(
+        Theme.host.active && root.item.kind == ClipKind.video ? Theme.r-card : Theme.r-sm,
+        root.width / 2, root.height / 2));
     border-radius: root.corner;
-    background: root.well;
+    background: root.lit ? Theme.accent : root.well;
 
     // ── body ─────────────────────────────────────────────────────────────
     Rectangle {
@@ -305,16 +342,17 @@ component Clip inherits Rectangle {
             height: parent.height;
             commands: root.item.wave;
             gain: root.item.volume;
-            tint: Theme.wave;
+            centred: Theme.host.active;
+            tint: Theme.host.active ? root.ink.with-alpha(0.55) : Theme.wave;
         }
 
         // The floor the bars stand on.
         if root.item.wave != "" && !root.banded: Rectangle {
             x: 0;
-            y: parent.height - 1px;
+            y: Theme.host.active ? (parent.height - 1px) / 2 : parent.height - 1px;
             width: parent.width;
             height: 1px;
-            background: Theme.wave-centre;
+            background: Theme.host.active ? root.ink.with-alpha(0.55) : Theme.wave-centre;
         }
 
         // The filmstrip. Tiles are the strip's frames at the body's height,
@@ -336,11 +374,12 @@ component Clip inherits Rectangle {
         // Drawn at any width. A clip narrower than a tile shows the left
         // of one frame, cut where the clip ends - a sliver of the picture
         // is still the picture, and the well it would leave showing is not.
-        if root.item.strip.frames > 0 && root.width > 0px: Rectangle {
-            x: 0;
+        if root.item.strip.frames > 0 && root.width > 2 * root.inset: Rectangle {
+            x: root.inset;
             y: 0;
-            width: parent.width;
-            height: root.banded ? root.frames-h : parent.height;
+            width: parent.width - 2 * root.inset;
+            height: (root.banded ? root.frames-h : parent.height) - root.inset;
+            border-radius: Theme.host.active ? 6px : 0px;
             clip: true;
 
             property <length> tile-w: Math.max(4px,
@@ -366,7 +405,8 @@ component Clip inherits Rectangle {
             for j in self.tiles: Image {
                 x: (parent.first-tile + j) * parent.tile-w;
                 y: 0;
-                width: parent.tile-w;
+                // 多画 1 个物理像素，盖住相邻两格之间的细缝
+                width: parent.tile-w + 1phx;
                 height: parent.height;
                 source: root.item.strip.image;
                 image-fit: fill;
@@ -389,7 +429,7 @@ component Clip inherits Rectangle {
             y: ((root.banded ? root.frames-h : parent.height) - self.height) / 2;
             glyph: root.badge;
             size: Math.min(22px, (root.banded ? root.frames-h : parent.height) - 6px);
-            tint: root.mark.with-alpha(0.3);
+            tint: Theme.host.active ? root.ink.with-alpha(0.35) : root.mark.with-alpha(0.3);
         }
 
         // The sound band under a video's frames: a hairline off the frames,
@@ -402,7 +442,7 @@ component Clip inherits Rectangle {
             y: root.frames-h;
             width: parent.width;
             height: root.band-h;
-            background: Theme.kind-video-well.with-alpha(0.55);
+            background: Theme.host.active ? Colors.transparent : Theme.kind-video-well.with-alpha(0.55);
             clip: true;
 
             Rectangle {
@@ -420,16 +460,17 @@ component Clip inherits Rectangle {
                 height: parent.height - 1px;
                 commands: root.item.wave;
                 gain: root.item.volume;
-                tint: Theme.wave-video;
+                centred: Theme.host.active;
+                tint: Theme.host.active ? root.ink.with-alpha(0.45) : Theme.wave-video;
             }
 
             // The floor the bars stand on.
             Rectangle {
                 x: 0;
-                y: parent.height - 1px;
+                y: Theme.host.active ? (parent.height - 1px) / 2 : parent.height - 1px;
                 width: parent.width;
                 height: 1px;
-                background: Theme.wave-centre;
+                background: Theme.host.active ? root.ink.with-alpha(0.45) : Theme.wave-centre;
             }
         }
 
@@ -500,14 +541,14 @@ component Clip inherits Rectangle {
         border-bottom-left-radius: root.all-strip ? root.corner : 0px;
         border-bottom-right-radius: root.all-strip ? root.corner : 0px;
         clip: true;
-        background: root.mark;
+        background: root.lit ? Theme.accent : root.mark;
 
         if root.marked && root.width > 20px: Icon {
-            x: 6px;
+            x: Theme.host.active ? 8px : 6px;
             y: (parent.height - self.height) / 2;
             glyph: root.badge;
-            size: 11px;
-            tint: Theme.clip-ink;
+            size: Theme.host.active ? 16px : 11px;
+            tint: root.ink;
         }
 
         if root.width > 30px: Text {
@@ -516,9 +557,11 @@ component Clip inherits Rectangle {
             width: parent.width - root.text-x - 7px
                 - (root.item.fx && root.width > 60px ? root.chip-w + 6px : 0px);
             height: parent.height;
-            text: root.item.name;
-            color: Theme.clip-ink;
+            text: Theme.host.active && root.width > 120px && !root.marked
+                ? "\{root.item.name}   \{Fmt.minutes(root.item.duration)}" : root.item.name;
+            color: root.ink;
             font-size: Theme.fs-sm;
+            font-weight: Theme.host.active ? 500 : 400;
             vertical-alignment: center;
             overflow: elide;
         }
@@ -551,7 +594,7 @@ component Clip inherits Rectangle {
                 width: parent.width;
                 height: parent.height;
                 text: "fx";
-                color: Theme.clip-ink;
+                color: root.ink;
                 // Not a step of the scale: it is sized to the chip it is
                 // centred in, the way a glyph is, and moves with that and not
                 // with the type - 9px in a video header's 12px chip, up to
@@ -574,8 +617,18 @@ component Clip inherits Rectangle {
         width: parent.width;
         height: parent.height;
         border-radius: root.corner;
-        border-width: root.item.selected ? 2px : 1px;
+        border-width: Theme.host.active ? 0px : root.item.selected ? 2px : 1px;
         border-color: root.item.selected ? Theme.accent : root.mark;
+    }
+
+    // 嵌入模式：选中片段两端的把手
+    for end in root.lit && root.width > 24px ? 2 : 0: Rectangle {
+        x: end == 0 ? 2px : parent.width - self.width - 2px;
+        y: (parent.height - self.height) / 2;
+        width: 2px;
+        height: Math.min(18px, parent.height - 12px);
+        border-radius: 1px;
+        background: Theme.on-scrim.with-alpha(0.85);
     }
 
     // ── locked ───────────────────────────────────────────────────────────
@@ -706,7 +759,12 @@ component Clip inherits Rectangle {
         // White, not the accent: the accent is the selection's, and a
         // line in it on every sound read as every sound being selected.
         background: Colors.white;
-        opacity: (root.volume-hover || root.volume-live) ? 1.0 : 0.7;
+        // 嵌入模式：音量为 100% 时只在片段悬停时显示
+        opacity: (root.volume-hover || root.volume-live) ? 1.0
+            : !Theme.host.active ? 0.7
+            : touch.has-hover || Math.abs(root.shown-gain - 1) > 0.005 ? 0.5 : 0;
+
+        animate opacity { duration: 160ms; easing: ease-out; }
     }
 
     if root.sounded && root.sound-h >= 12px && !root.locked: volume-grab := TouchArea {
@@ -972,6 +1030,11 @@ component Clip inherits Rectangle {
 
         // 3px wide rounded vertical handle bar
         Rectangle {
+            // 嵌入模式只在指针经过、拖动或选中转场时显示
+            opacity: !Theme.host.active || root.item.transition-selected
+                || root.left-handle-hover || root.left-handle-drag ? 1 : 0;
+            animate opacity { duration: 160ms; easing: ease-out; }
+
             x: 5.5px;
             y: 3px;
             width: 3px;
@@ -984,6 +1047,11 @@ component Clip inherits Rectangle {
 
         // Tactile grip indicator pill
         Rectangle {
+            // 嵌入模式只在指针经过、拖动或选中转场时显示
+            opacity: !Theme.host.active || root.item.transition-selected
+                || root.left-handle-hover || root.left-handle-drag ? 1 : 0;
+            animate opacity { duration: 160ms; easing: ease-out; }
+
             x: 4.5px;
             y: (parent.height - 12px) / 2;
             width: 5px;
@@ -1055,6 +1123,11 @@ component Clip inherits Rectangle {
 
         // 3px wide rounded vertical handle bar
         Rectangle {
+            // 嵌入模式只在指针经过、拖动或选中转场时显示
+            opacity: !Theme.host.active || root.item.transition-selected
+                || root.right-handle-hover || root.right-handle-drag ? 1 : 0;
+            animate opacity { duration: 160ms; easing: ease-out; }
+
             x: 5.5px;
             y: 3px;
             width: 3px;
@@ -1067,6 +1140,11 @@ component Clip inherits Rectangle {
 
         // Tactile grip indicator pill
         Rectangle {
+            // 嵌入模式只在指针经过、拖动或选中转场时显示
+            opacity: !Theme.host.active || root.item.transition-selected
+                || root.right-handle-hover || root.right-handle-drag ? 1 : 0;
+            animate opacity { duration: 160ms; easing: ease-out; }
+
             x: 4.5px;
             y: (parent.height - 12px) / 2;
             width: 5px;
@@ -1260,6 +1338,9 @@ export component Lanes inherits Rectangle {
     in property <float> seconds-per-pixel: 0.05;
     in property <length> track-scroll;
     in property <length> ruler-height: 28px;
+    /// 片段距轨道上边的距离，以及上下合计让出的高度
+    property <length> row-inset: Theme.host.active ? 6px : 4px;
+    property <length> row-slack: Theme.host.active ? 12px : 10px;
     /// How close to a clip's edge counts as taking hold of it.
     in property <length> edge-grab: 6px;
 
@@ -1550,7 +1631,7 @@ export component Lanes inherits Rectangle {
             background: Theme.grid;
             // Nothing before the start of the cut: a centred view begins
             // half a screen before it, and that half is empty ground.
-            visible: root.tick > 0 && self.seconds >= 0
+            visible: !Theme.host.active && root.tick > 0 && self.seconds >= 0
                 && self.x >= 0px && self.x < parent.width;
         }
 
@@ -1643,9 +1724,9 @@ export component Lanes inherits Rectangle {
             x: root.at(entry.start);
             // Both from the lane it sits on, so a clip follows its row's
             // height without a second copy of it to keep in step.
-            y: root.row-y(entry.row) + 4px;
-            width: Math.max(2px, entry.duration * root.px-per-second);
-            height: Math.max(2px, root.tracks[entry.row].height - 10px);
+            y: root.row-y(entry.row) + root.row-inset;
+            width: Math.max(2px, entry.duration * root.px-per-second - (Theme.host.active ? 2px : 0px));
+            height: Math.max(2px, root.tracks[entry.row].height - root.row-slack);
             visible: self.x + self.width > 0 && self.x < root.width
                 && self.y + self.height > root.ruler-height && self.y < root.height;
 
@@ -1767,9 +1848,9 @@ export component Lanes inherits Rectangle {
         // would sit there after the pointer had gone.
         if root.drop.active && landing.has-drag: Rectangle {
             x: root.at(root.drop.start);
-            y: root.row-y(root.drop.row) + 4px;
+            y: root.row-y(root.drop.row) + root.row-inset;
             width: Math.max(2px, root.drop.duration * root.px-per-second);
-            height: Math.max(2px, root.tracks[root.drop.row].height - 10px);
+            height: Math.max(2px, root.tracks[root.drop.row].height - root.row-slack);
             border-radius: Theme.r-sm;
             // Alpha in the paints, not `opacity`: it makes Slint flatten
             // this element into an offscreen layer (as a rounded `clip` did
@@ -1789,7 +1870,7 @@ export component Lanes inherits Rectangle {
                 x: 0;
                 y: 0;
                 width: parent.width;
-                height: 17px;
+                height: Theme.host.active ? 22px : 17px;
                 // The corners the ghost's own rounding used to cut.
                 border-top-left-radius: Theme.r-sm;
                 border-top-right-radius: Theme.r-sm;
@@ -1801,7 +1882,7 @@ export component Lanes inherits Rectangle {
                     width: parent.width - 14px;
                     height: parent.height;
                     text: root.drop.label;
-                    color: Theme.clip-ink.with-alpha(0.85);
+                    color: Paint.ink(root.drop.kind);
                     font-size: Theme.fs-sm;
                     vertical-alignment: center;
                     overflow: elide;
@@ -1832,7 +1913,7 @@ export component Lanes inherits Rectangle {
                 y: 0;
                 // Wide enough for the label it carries; the mark itself is the
                 // 1px child pinned at this cell's leading edge.
-                width: 64px;
+                width: Theme.host.active ? 88px : 64px;
                 height: root.ruler-height;
                 background: Colors.transparent;
                 // And none before the cut starts; see the grid.
@@ -1840,20 +1921,29 @@ export component Lanes inherits Rectangle {
 
                 Rectangle {
                     x: 0;
-                    y: parent.height - 7px;
+                    y: Theme.host.active ? 0px : parent.height - 7px;
                     width: 1px;
-                    height: 7px;
-                    background: Theme.line-strong;
+                    height: Theme.host.active ? 10px : 7px;
+                    background: Theme.host.active ? Theme.fg-dim : Theme.line-strong;
+                }
+                // 两个主刻度之间等分四段
+                for part in Theme.host.active ? 3 : 0: Rectangle {
+                    x: (part + 1) * root.tick * root.px-per-second / 4;
+                    y: 0;
+                    width: 1px;
+                    height: 4px;
+                    background: Theme.line;
                 }
 
                 Text {
                     x: 5px;
-                    y: 0;
+                    y: Theme.host.active ? 7px : 0px;
                     width: parent.width - 7px;
-                    height: parent.height - 7px;
-                    text: Fmt.frames-timecode(parent.seconds, root.frame-rate);
-                    color: Theme.fg-dim;
-                    font-size: Theme.fs-xs;
+                    height: Theme.host.active ? 16px : parent.height - 7px;
+                    text: !Theme.host.active || root.tick < 1 ? Fmt.frames-timecode(parent.seconds, root.frame-rate)
+                        : Fmt.minutes(parent.seconds);
+                    color: Theme.host.active ? Theme.fg-muted : Theme.fg-dim;
+                    font-size: Theme.host.active ? Theme.fs-sm : Theme.fs-xs;
                     vertical-alignment: center;
                 }
             }
@@ -2024,12 +2114,16 @@ export component Lanes inherits Rectangle {
         Rectangle {
             x: root.at(root.playhead);
             y: 0;
-            width: 1px;
+            width: Theme.host.active ? 2px : 1px;
             height: root.height;
             background: Theme.playhead;
             visible: self.x >= -1px && self.x <= root.width;
 
-            Rectangle {
+            if Theme.host.active: PlayheadCap {
+                x: -6px;
+                y: 0;
+            }
+            if !Theme.host.active: Rectangle {
                 x: -5px;
                 y: 0;
                 width: 11px;
@@ -2084,7 +2178,7 @@ export component Lanes inherits Rectangle {
         // are any, every unlocked clip under the playhead when there are
         // none - so button, key and menu stay one verb.
         // https://github.com/jub0t/Concat/issues/468
-        if root.at(root.playhead) >= 0px
+        if !Theme.host.active && root.at(root.playhead) >= 0px
             && root.at(root.playhead) <= root.width: Rectangle {
             x: root.at(root.playhead) - self.width / 2;
             y: root.ruler-height + 6px;

@@ -195,7 +195,7 @@ export component TextPanel inherits VerticalLayout {
             body-box := ResizeBox {
                 box-height: 64px;
                 min-box: 40px;
-                ground: Theme.field;
+                ground: Theme.host.active ? Theme.input : Theme.field;
                 pad-x: 8px;
                 pad-y: 6px;
                 content-height: body.preferred-height;

@@ -328,6 +328,27 @@ pub fn default_dock() -> Dock {
     }
 }
 
+/// 嵌入宿主窗口时的默认布局：上排为素材、播放器与参数，下排为横贯窗口的时间线。
+/// 比例按 1440 宽的设计稿换算：素材 447、参数 292、时间线高 324
+pub fn studio_dock() -> Dock {
+    Dock::Split {
+        columns: false,
+        ratio: 0.605,
+        first: Box::new(Dock::Split {
+            columns: true,
+            ratio: 0.3157,
+            first: Dock::leaf(PaneKind::Media),
+            second: Box::new(Dock::Split {
+                columns: true,
+                ratio: 0.696,
+                first: Dock::leaf(PaneKind::Preview),
+                second: Dock::leaf(PaneKind::Inspector),
+            }),
+        }),
+        second: Dock::leaf(PaneKind::Timeline),
+    }
+}
+
 /// A dock as the settings file keeps it between runs: the same tree, with
 /// each view by name, so a view renamed or added later fails one layout
 /// and never the whole file.

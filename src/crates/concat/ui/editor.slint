@@ -510,6 +510,8 @@ export global Editor {
     /// Bumped when the library should turn to the Captions page:
     /// the tray's Captions button, or Generate captions on a clip's menu.
     in-out property <int> captions-jump-token;
+    /// 素材面板翻到文字稿页
+    in-out property <int> transcript-jump-token;
     /// The library's Captions page came into view, or went out of it.
     callback captions-shown(shown: bool);
     callback captions-voice-toggled(on: bool);

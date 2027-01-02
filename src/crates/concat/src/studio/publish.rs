@@ -2,6 +2,7 @@
 // SPDX-FileCopyrightText: 2026 Jareer Abdullah and Concat contributors
 //! Notices, and publishing the state into Slint.
 
+use super::edit::LaneContent;
 use super::*;
 
 impl Studio {
@@ -302,7 +303,11 @@ impl Studio {
             (&self.dock, &self.dock_aside)
         };
         let mut layout = self.prefs.layout.clone().unwrap_or_default();
-        layout.wide = Some(wide.to_saved());
+        if self.embedded {
+            layout.studio = Some(wide.to_saved());
+        } else {
+            layout.wide = Some(wide.to_saved());
+        }
         layout.compact = Some(compact.to_saved());
         let maximized = crate::platform::is_maximized(window);
         layout.maximized = maximized;
@@ -430,6 +435,7 @@ impl Studio {
                         !matches!(self.kind(clip), Kind::Audio | Kind::SoundLayer)
                     });
                     let shows_eye = !lane.visible || pictured || empty;
+                    let content = self.lane_content(id);
                     let row = TrackData {
                         id: key.as_str().into(),
                         visible: lane.visible,
@@ -439,6 +445,9 @@ impl Studio {
                         height,
                         top,
                         shows_eye,
+                        glyph: content.glyph(),
+                        title: content.title().into(),
+                        sounding: content == LaneContent::Audio,
                     };
                     top += height;
                     row

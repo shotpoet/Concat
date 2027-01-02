@@ -211,6 +211,30 @@ pub fn wave_path(
     bar: f32,
     floor: f32,
 ) -> String {
+    draw_bars(peaks, source_start, duration, columns, bar, floor, false)
+}
+
+/// 与 [`wave_path`] 相同，柱形以中线为准上下对称
+pub fn wave_path_centred(
+    peaks: &concat_media::Pyramid,
+    source_start: f32,
+    duration: f32,
+    columns: usize,
+    bar: f32,
+    floor: f32,
+) -> String {
+    draw_bars(peaks, source_start, duration, columns, bar, floor, true)
+}
+
+fn draw_bars(
+    peaks: &concat_media::Pyramid,
+    source_start: f32,
+    duration: f32,
+    columns: usize,
+    bar: f32,
+    floor: f32,
+    centred: bool,
+) -> String {
     /// Fewest columns worth drawing, and the most: enough that a clip a
     /// screen wide reads a column a pixel, few enough that the string stays
     /// under a few hundred kilobytes.
@@ -238,18 +262,23 @@ pub fn wave_path(
             source_start + (left + pitch) * duration,
         );
         let right = left + pitch * bar;
-        push_bar(&mut path, left, right, high.max(-low).max(floor));
+        push_bar(&mut path, left, right, high.max(-low).max(floor), centred);
     }
     path
 }
 
 /// One bar from `left` to `right` of the 1x1 box, standing on its floor
-/// and `amplitude` of the box tall.
-fn push_bar(path: &mut String, left: f32, right: f32, amplitude: f32) {
-    let top = 1.0 - amplitude.clamp(0.0, 1.0);
+/// and `amplitude` of the box tall. `centred` 时以中线为准上下对称
+fn push_bar(path: &mut String, left: f32, right: f32, amplitude: f32, centred: bool) {
+    let amplitude = amplitude.clamp(0.0, 1.0);
+    let (top, foot) = if centred {
+        (0.5 - amplitude / 2.0, 0.5 + amplitude / 2.0)
+    } else {
+        (1.0 - amplitude, 1.0)
+    };
     path.push_str(&format!(
         "M {left:.4} {top:.4} L {right:.4} {top:.4} \
-         L {right:.4} 1.0000 L {left:.4} 1.0000 Z "
+         L {right:.4} {foot:.4} L {left:.4} {foot:.4} Z "
     ));
 }
 
@@ -287,7 +316,7 @@ pub fn bars_path(bars: &[f32], bar: f32) -> String {
     for (column, amplitude) in bars.iter().enumerate() {
         let left = column as f32 * pitch;
         let right = left + pitch * bar;
-        push_bar(&mut path, left, right, amplitude.max(FLOOR));
+        push_bar(&mut path, left, right, amplitude.max(FLOOR), false);
     }
     path
 }

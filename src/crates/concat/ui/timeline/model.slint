@@ -9,6 +9,8 @@
 // happens to draw it first makes the import graph say something untrue about
 // who owns it.
 
+import { Glyph } from "../icons.slint";
+
 /// Wider than MediaKind: a title has no file behind it, it *is* its content,
 /// and a filter has no file either — it is a preset dragged from the library's
 /// Filters page that covers a span of time and treats whatever plays under it,
@@ -75,6 +77,10 @@ export struct TrackData {
     /// the header (so columns do not shift) but is dimmed. Empty lanes,
     /// hidden lanes, and any lane with picture keep it enabled.
     shows-eye: bool,
+    /// 嵌入模式的轨道头按内容显示图标与名称，只有声音的轨道用静音代替显示开关
+    glyph: Glyph,
+    title: string,
+    sounding: bool,
 }
 
 /// A media item's filmstrip and the window of it one clip shows.

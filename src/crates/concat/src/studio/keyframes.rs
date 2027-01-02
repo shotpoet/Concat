@@ -1962,7 +1962,13 @@ impl Studio {
         editor.set_media_filter(self.media.filter);
         editor.set_media_jump_token(self.media_jump);
         editor.set_captions_jump_token(self.captions_jump);
+        editor.set_transcript_jump_token(self.transcript_jump);
         editor.set_importing(self.media.importing > 0);
+        // 查找结束后清空搜索框
+        let link = app.global::<crate::ui::HostLink>();
+        if !self.media.is_searching() && !link.get_query().trim().is_empty() {
+            link.set_query(Default::default());
+        }
         sync(
             &models.media_way,
             self.media
@@ -2187,10 +2193,11 @@ impl Studio {
         editor.set_speech_open(self.speech.open);
         editor.set_voiceover_open(self.voiceover.is_open());
 
-        let mut bar = self.menu_bar();
-        if self.embedded {
-            bar.retain(|row| !matches!(row.id.as_str(), "open" | "close-window"));
-        }
+        let bar = match self.open_menu {
+            super::host_menu::OPTIONS => self.host_options(app.get_host_bar().standalone),
+            super::host_menu::TOOLS => self.host_tools(),
+            _ => self.menu_bar(),
+        };
         app.set_app_menu_height(Self::menu_height(&bar));
         sync(&models.bar, bar);
         app.set_app_menu_token(self.menu_bar_token);

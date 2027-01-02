@@ -1,0 +1,77 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// 嵌入宿主窗口时各处弹出菜单共用的行、分隔线与外框
+
+import { Theme } from "../theme/theme.slint";
+import { Glyph, Icon } from "../icons.slint";
+
+export component PopRow inherits Rectangle {
+    in property <string> text;
+    in property <Glyph> glyph;
+    in property <bool> checked;
+    in property <bool> enabled: true;
+    in property <bool> danger;
+
+    callback clicked();
+
+    height: 28px;
+    border-radius: Theme.r-sm;
+    background: touch.has-hover ? Theme.menu-hover : Colors.transparent;
+    opacity: root.enabled ? 1.0 : 0.4;
+
+    property <color> ink: root.danger && touch.has-hover ? Theme.danger : Theme.fg;
+
+    if root.glyph != Glyph.none: Icon {
+        x: 8px;
+        y: (parent.height - self.height) / 2;
+        glyph: root.glyph;
+        size: 16px;
+        tint: root.ink;
+    }
+    Text {
+        x: root.glyph == Glyph.none ? 10px : 32px;
+        width: parent.width - self.x - (root.checked ? 28px : 8px);
+        height: parent.height;
+        text: root.text;
+        color: root.ink;
+        font-size: Theme.fs-sm;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    if root.checked: Icon {
+        x: parent.width - self.width - 8px;
+        y: (parent.height - self.height) / 2;
+        glyph: Glyph.check;
+        size: 14px;
+        tint: Theme.accent;
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component PopRule inherits Rectangle {
+    height: 9px;
+    Rectangle {
+        x: 8px;
+        y: 4px;
+        width: parent.width - 16px;
+        height: 1px;
+        background: Theme.menu-line;
+    }
+}
+
+export component PopFrame inherits Rectangle {
+    background: Theme.menu;
+    border-width: 1px;
+    border-color: Theme.menu-line;
+    border-radius: Theme.r-menu;
+    clip: true;
+
+    VerticalLayout {
+        padding: 4px;
+        alignment: start;
+        @children
+    }
+}

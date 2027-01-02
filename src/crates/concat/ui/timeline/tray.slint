@@ -8,6 +8,7 @@ import { IconButton } from "../primitives/panel.slint";
 import { LevelMeter } from "../primitives/level-meter.slint";
 import { TimelineTool } from "model.slint";
 import { Editor } from "../editor.slint";
+import { StudioTray } from "studio-parts.slint";
 
 // The timeline's tool tray.
 //
@@ -191,6 +192,7 @@ export component TimelineTray inherits Rectangle {
     in property <float> record-level;
     /// The VU meters at the lanes' right edge are shown.
     in property <bool> meters-shown: true;
+    in property <float> seconds-per-pixel: 0.05;
 
     callback tool-changed(tool: TimelineTool);
     callback snap-changed(snap: bool);
@@ -264,13 +266,32 @@ export component TimelineTray inherits Rectangle {
         + (fits(12) ? 1 : 0) + (fits(13) ? 1 : 0) + (fits(14) ? 1 : 0) + (fits(15) ? 1 : 0)
         + (fits(16) ? 1 : 0) + (fits(17) ? 1 : 0) + (fits(18) ? 1 : 0) + (fits(19) ? 1 : 0)
         + (fits(20) ? 1 : 0) + (fits(21) ? 1 : 0) + (fits(22) ? 1 : 0) + (fits(23) ? 1 : 0);
-    out property <length> more-height: root.more-heights[root.shown];
+    out property <length> more-height: Theme.host.active
+        ? (13 + (root.tier < 1 ? 2 : 0) + (root.tier < 2 ? 3 : 0) + (root.tier < 3 ? 4 : 0)) * 26px
+            + (6 + (root.tier < 1 ? 1 : 0) + (root.tier < 3 ? 2 : 0)) * 9px + 12px
+        : root.more-heights[root.shown];
+    /// 嵌入模式按宽度分级：4 全部显示，3 收起滑杆，2 收起缩放与音量表，
+    /// 1 收起录音、吸附与联动，0 收起撤销与重做
+    property <int> tier: root.width >= 776px ? 4 : root.width >= 672px ? 3
+        : root.width >= 524px ? 2 : root.width >= 388px ? 1 : 0;
     /// Where the More button is, for the menus a row of it opens.
     property <length> more-x;
 
     /// Whether button `k` is on the bar rather than in More.
     public pure function shows(k: int) -> bool {
-        k <= root.shown
+        !Theme.host.active ? k <= root.shown
+            : k == 3 || k == 8 ? true
+            : k <= 2 ? root.tier >= 1
+            : k == 12 || k == 15 || k == 18 ? root.tier >= 2
+            : k >= 20 ? root.tier >= 3
+            : false
+    }
+    /// 更多菜单里第 `k` 项前的分隔线是否省去
+    public pure function joins(k: int) -> bool {
+        !Theme.host.active ? root.shows(k - 1)
+            : k == 3 ? root.tier >= 1
+            : k >= 20 ? root.tier >= 3
+            : false
     }
 
     /// What a press of a button does, by the More menu's row id: one
@@ -305,7 +326,7 @@ export component TimelineTray inherits Rectangle {
         else if (id == "meters") { root.meters-shown-changed(!root.meters-shown); }
     }
 
-    height: 40px;
+    height: Theme.host.active ? 48px : 40px;
     background: Theme.panel;
 
     Rectangle {
@@ -316,7 +337,28 @@ export component TimelineTray inherits Rectangle {
         background: Theme.line;
     }
 
-    HorizontalLayout {
+    if Theme.host.active: StudioTray {
+        tier: root.tier;
+        tool: root.tool;
+        snap: root.snap;
+        linkage: root.linkage;
+        deletable: root.selected-count > 0 || root.transition-selected;
+        can-undo: root.can-undo;
+        can-redo: root.can-redo;
+        recording: root.recording;
+        record-level: root.record-level;
+        meters-shown: root.meters-shown;
+        seconds-per-pixel: root.seconds-per-pixel;
+        press(id) => { root.press(id); }
+        add-track(bottom) => { root.add-track(bottom); }
+        zoom(factor) => { root.zoom(factor); }
+        more(x) => {
+            root.more-x = x;
+            root.more-menu-requested(x);
+        }
+    }
+
+    if !Theme.host.active: HorizontalLayout {
         padding-left: 8px;
         padding-right: 8px;
         padding-top: 7px;

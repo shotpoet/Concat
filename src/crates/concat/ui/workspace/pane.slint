@@ -31,6 +31,11 @@ export component Pane inherits Rectangle {
     VerticalLayout {
         @children
     }
+    if Theme.host.active: Rectangle {
+        border-width: 1px;
+        border-color: Theme.line;
+        border-radius: Theme.r-lg;
+    }
 }
 
 // Pane title bar. `@children` are the trailing actions, the same contract
@@ -44,7 +49,7 @@ export component PaneHeader inherits Rectangle {
     // each pane's own minimum: the three panes sit side by side, and a header
     // that steps down twice across the top of the window reads as three
     // panels bolted together rather than as one shell.
-    height: 52px;
+    height: Theme.host.active ? 49px : 52px;
 
     // Hairline on the bottom edge rather than a border on the body, so the
     // line runs the full width of the pane and not the width of the content.

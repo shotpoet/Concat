@@ -1,0 +1,256 @@
+// SPDX-License-Identifier: AGPL-3.0-or-later
+// 嵌入宿主窗口时素材面板的页签、分栏与工具行
+
+import { I18n } from "../i18n.slint";
+import { Theme } from "../theme/theme.slint";
+import { Glyph, Icon } from "../icons.slint";
+import { HostLink } from "../studio-bar.slint";
+import { SearchField } from "../inspector/controls.slint";
+import { IconButton } from "../primitives/panel.slint";
+import { PopFrame, PopRow } from "../primitives/popup.slint";
+import { Tip } from "../primitives/tooltip.slint";
+
+export component StudioTabs inherits Rectangle {
+    in property <int> current;
+
+    callback picked(index: int);
+
+    property <[string]> names: [I18n.t("host.material"), I18n.t("common.audio"), I18n.t("common.text"),
+        I18n.t("captions.captions"), I18n.t("mediaPane.transitions"), I18n.t("host.effect"),
+        I18n.t("host.adjust")];
+    property <[Glyph]> marks: [Glyph.film, Glyph.music, Glyph.text-mark, Glyph.captions,
+        Glyph.transition, Glyph.sparkle, Glyph.sliders];
+    property <length> tab-w: Math.min(72px, (root.width - 14px) / 7);
+
+    height: 49px;
+
+    for name[index] in root.names: cell := Rectangle {
+        property <bool> on: index == root.current;
+        property <color> ink: self.on ? Theme.accent : touch.has-hover ? Theme.fg : Theme.fg-muted;
+
+        x: 7px + index * root.tab-w;
+        y: 0;
+        width: root.tab-w;
+        height: 48px;
+        animate ink { duration: 160ms; easing: ease-out; }
+
+        accessible-role: tab;
+        accessible-label: name;
+        accessible-action-default => { root.picked(index); }
+
+        Icon {
+            x: (parent.width - self.width) / 2;
+            y: 6px;
+            glyph: root.marks[index];
+            size: 18px;
+            tint: cell.ink;
+        }
+        label := Text {
+            x: 1px;
+            y: 26px;
+            width: parent.width - 2px;
+            height: 16px;
+            text: name;
+            color: cell.ink;
+            font-size: Theme.fs-xs;
+            font-weight: 500;
+            horizontal-alignment: center;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+        touch := TouchArea {
+            mouse-cursor: pointer;
+            clicked => { root.picked(index); }
+        }
+    }
+    Rectangle {
+        x: 7px + root.current * root.tab-w + (root.tab-w - self.width) / 2;
+        y: 46px;
+        width: 28px;
+        height: 2px;
+        background: Theme.accent;
+        animate x { duration: 320ms; easing: cubic-bezier(0.33, 1, 0.68, 1); }
+    }
+    Rectangle {
+        y: 48px;
+        height: 1px;
+        background: Theme.line;
+    }
+}
+
+export component StudioRailRow inherits Rectangle {
+    in property <string> text;
+    in property <bool> current;
+
+    callback clicked();
+
+    height: 32px;
+    border-radius: Theme.r-sm;
+    background: root.current ? Theme.field.with-alpha(0.45)
+        : touch.has-hover ? Theme.field : Colors.transparent;
+    animate background { duration: 160ms; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { root.clicked(); }
+
+    label := Text {
+        x: 4px;
+        width: parent.width - 8px;
+        height: parent.height;
+        text: root.text;
+        color: root.current ? Theme.fg : Theme.fg-muted;
+        font-size: Theme.fs-sm;
+        font-weight: root.current ? 500 : 400;
+        horizontal-alignment: center;
+        vertical-alignment: center;
+        overflow: elide;
+    }
+    Tip {
+        text: root.text;
+        active: touch.has-hover && label.preferred-width > label.width;
+    }
+    touch := TouchArea {
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+export component SoftButton inherits Rectangle {
+    in property <string> text;
+    in property <Glyph> glyph;
+    in property <bool> enabled: true;
+    // 用窗口底色，放在面板底栏
+    in property <bool> solid;
+
+    callback clicked();
+
+    height: 32px;
+    horizontal-stretch: 0;
+    border-radius: Theme.r-sm;
+    background: touch.pressed ? Theme.field-active
+        : touch.has-hover ? Theme.field
+        : root.solid ? Theme.input : Theme.field.with-alpha(0.45);
+    opacity: root.enabled ? 1.0 : 0.45;
+    animate background { duration: 160ms; easing: ease-out; }
+
+    accessible-role: button;
+    accessible-label: root.text;
+    accessible-action-default => { if (root.enabled) { root.clicked(); } }
+
+    HorizontalLayout {
+        padding-left: root.glyph == Glyph.none ? 12px : 8px;
+        padding-right: 12px;
+        spacing: 4px;
+        alignment: center;
+
+        if root.glyph != Glyph.none: VerticalLayout {
+            alignment: center;
+            Icon {
+                glyph: root.glyph;
+                size: 16px;
+                tint: Theme.fg;
+            }
+        }
+        Text {
+            text: root.text;
+            color: Theme.fg;
+            font-size: root.solid ? 14px : Theme.fs-sm;
+            font-weight: 500;
+            vertical-alignment: center;
+            overflow: elide;
+        }
+    }
+    touch := TouchArea {
+        enabled: root.enabled;
+        mouse-cursor: pointer;
+        clicked => { root.clicked(); }
+    }
+}
+
+component SmallTool inherits IconButton {
+    side: 32px;
+    icon-size: 18px;
+}
+
+// 素材页的工具行：导入、项目素材、搜索、排序与视图
+export component MaterialTools inherits Rectangle {
+    in property <bool> importing;
+
+    callback import-media();
+    callback sorted(index: int);
+
+    property <bool> tight: root.width < 280px;
+
+    function order-by(index: int) {
+        HostLink.sort = index;
+        root.sorted(index);
+    }
+
+    height: 32px;
+
+    HorizontalLayout {
+        spacing: 8px;
+
+        SoftButton {
+            text: root.importing ? I18n.t("mediaPane.importing") : I18n.t("mediaPane.import");
+            glyph: Glyph.plus;
+            enabled: !root.importing;
+            clicked => { root.import-media(); }
+        }
+        if !HostLink.bar.standalone && HostLink.bar.media != "": SoftButton {
+            text: HostLink.bar.media;
+            clicked => { HostLink.media(); }
+        }
+        if !root.tight: SearchField {
+            height: 32px;
+            horizontal-stretch: 1;
+            placeholder: I18n.t("host.search");
+            text <=> HostLink.query;
+            edited(words) => { HostLink.search(words); }
+        }
+        if root.tight: Rectangle { horizontal-stretch: 1; }
+        HorizontalLayout {
+            spacing: 4px;
+            order := SmallTool {
+                glyph: Glyph.order;
+                label: I18n.t("host.order");
+                clicked => { list.show(); }
+
+                list := PopupWindow {
+                    x: parent.width - self.width;
+                    y: parent.height + 4px;
+                    width: 168px;
+                    height: 3 * 28px + 8px;
+                    close-policy: close-on-click;
+
+                    PopFrame {
+                        PopRow {
+                            glyph: Glyph.clock;
+                            text: I18n.t("mediaPane.sortAdded");
+                            checked: HostLink.sort == 0;
+                            clicked => { root.order-by(0); }
+                        }
+                        PopRow {
+                            glyph: Glyph.text-mark;
+                            text: I18n.t("mediaPane.sortName");
+                            checked: HostLink.sort == 1;
+                            clicked => { root.order-by(1); }
+                        }
+                        PopRow {
+                            glyph: Glyph.tag;
+                            text: I18n.t("mediaPane.sortType");
+                            checked: HostLink.sort == 2;
+                            clicked => { root.order-by(2); }
+                        }
+                    }
+                }
+            }
+            SmallTool {
+                glyph: HostLink.listed ? Glyph.grid : Glyph.lines;
+                label: HostLink.listed ? I18n.t("host.grid") : I18n.t("host.list");
+                clicked => { HostLink.listed = !HostLink.listed; }
+            }
+        }
+    }
+}

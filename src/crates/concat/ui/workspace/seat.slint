@@ -8,7 +8,7 @@ import { PaneGrip, PaneKind } from "pane-switcher.slint";
 import { Editor } from "../editor.slint";
 import { ConfigPane } from "config-pane.slint";
 import { MediaPane, SourcePreview } from "media-pane.slint";
-import { PreviewPane } from "preview-pane.slint";
+import { PreviewPane, Ratios } from "preview-pane.slint";
 import { TimelinePane } from "timeline-pane.slint";
 import { KeyframesPane } from "keyframes-pane.slint";
 import { SpeechPane } from "speech-pane.slint";
@@ -92,7 +92,7 @@ export component Seat inherits Rectangle {
         x: 0;
         y: 0;
         width: root.width;
-        height: root.kind == PaneKind.timeline ? 33px : 52px;
+        height: Theme.host.active ? 48px : root.kind == PaneKind.timeline ? 33px : 52px;
         kind: root.kind;
         seat: root.index;
     }
@@ -124,6 +124,7 @@ export component Seat inherits Rectangle {
             caption-models: Editor.caption-models;
             caption-languages: Editor.caption-languages;
             captions-jump-token: Editor.captions-jump-token;
+            transcript-jump-token: Editor.transcript-jump-token;
             captions-shown(shown) => { Editor.captions-shown(shown); }
             captions-voice-toggled(on) => { Editor.captions-voice-toggled(on); }
             captions-source-changed(index) => { Editor.captions-source-changed(index); }
@@ -221,6 +222,9 @@ export component Seat inherits Rectangle {
             output-height: Editor.output-height;
             frame-rate: Editor.frame-rate;
             ratio-index: Editor.ratio-index;
+            timeline-name: Editor.timeline-name;
+            previous-cut => { Editor.shortcut("prev-edit"); }
+            next-cut => { Editor.shortcut("next-edit"); }
             quality-index: Editor.quality-index;
             // A library file on the monitor has its transport: the readout,
             // the play button and the timecode run through the source.
@@ -357,6 +361,7 @@ export component Seat inherits Rectangle {
             project-folder: Editor.project-folder;
             timeline-name: Editor.timeline-name;
             project-output: Editor.project-output;
+            project-ratio: Editor.ratio-index >= 0 ? Ratios.names[Editor.ratio-index] : "";
             project-rate: Editor.project-rate;
             project-duration: Editor.project-duration;
             count-media: Editor.count-media;

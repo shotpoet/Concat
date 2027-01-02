@@ -116,7 +116,11 @@ export component Select inherits Rectangle {
     /// control keeps its size as the selection moves from a long option to a
     /// short one; a trigger that changed width when you picked from it would
     /// walk the controls beside it across the row.
-    out property <length> natural-width: 8px + 6px + 12px + 6px
+    /// 展开箭头的大小与左边距
+    property <length> arrow: Theme.host.active && !root.flat ? 16px : 12px;
+    property <length> edge: Theme.host.active && !root.flat ? 12px : 8px;
+
+    out property <length> natural-width: root.edge + 6px + root.arrow + 6px
         + (root.marked
             ? root.mark-size
             : (root.snug ? shown.preferred-width : measure.preferred-width)
@@ -183,7 +187,7 @@ export component Select inherits Rectangle {
     }
 
     HorizontalLayout {
-        padding-left: 8px;
+        padding-left: root.edge;
         padding-right: 6px;
         spacing: 6px;
 
@@ -229,7 +233,7 @@ export component Select inherits Rectangle {
 
         VerticalLayout {
             alignment: center;
-            Icon { glyph: Glyph.chevron-down; size: 12px; tint: Theme.fg-muted; }
+            Icon { glyph: Glyph.chevron-down; size: root.arrow; tint: Theme.fg-muted; }
         }
     }
 

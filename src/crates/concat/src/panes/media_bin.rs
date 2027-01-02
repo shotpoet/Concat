@@ -33,6 +33,8 @@ use crate::ui::{MediaFilter, MediaItemData, MediaKind};
 #[derive(Clone, Debug)]
 pub enum MediaMsg {
     FilterChanged(MediaFilter),
+    /// 按名称查找，空串为不查找
+    Searched(String),
     /// 0 added, 1 name, 2 kind.
     SortChanged(i32),
     /// A card clicked, by its row. `toggle` (Ctrl/Cmd) adds or removes
@@ -149,6 +151,8 @@ pub struct MediaBin {
     /// through the card in the visible order (#696).
     anchor: Option<String>,
     pub filter: MediaFilter,
+    /// 查找的名称，小写
+    query: String,
     /// The folder that is open; none is all media. Read through
     /// [`MediaBin::here`]: an undo may have taken the folder away.
     open: Option<FolderId>,
@@ -175,6 +179,7 @@ impl Default for MediaBin {
             selected: HashSet::new(),
             anchor: None,
             filter: MediaFilter::All,
+            query: String::new(),
             open: None,
             renaming: None,
             importing: 0,
@@ -191,6 +196,7 @@ impl MediaBin {
     pub fn update(&mut self, msg: MediaMsg, studio: &mut Studio) {
         match msg {
             MediaMsg::FilterChanged(filter) => self.filter = filter,
+            MediaMsg::Searched(words) => self.query = words.trim().to_lowercase(),
             MediaMsg::SortChanged(index) => self.sort = (index.max(0) as usize).min(2),
             MediaMsg::Select { row, toggle, range } => {
                 let Some(id) = self.id_at(studio.committed(), row) else {
@@ -278,6 +284,7 @@ impl MediaBin {
                 if added > 0 {
                     let into = into.filter(|id| studio.committed().folders.contains(*id));
                     studio.apply(Command::AddMediaUnder { into, files: good });
+                    self.query.clear();
                 }
                 if let Some(error) = failures.first() {
                     studio.notify(&probe_error(error), true);
@@ -419,12 +426,19 @@ impl MediaBin {
         self.open = None;
         self.renaming = None;
         self.importing = 0;
+        self.query.clear();
+    }
+
+    /// 是否正在按名称查找
+    pub fn is_searching(&self) -> bool {
+        !self.query.is_empty()
     }
 
     /// The bin on all its media, with one new file the thing selected: in
     /// view, and in hand.
     pub fn show_new(&mut self, id: Option<String>) {
         self.filter = MediaFilter::All;
+        self.query.clear();
         self.open = None;
         self.selected = id.into_iter().collect();
     }
@@ -602,7 +616,7 @@ impl MediaBin {
     fn visible<'a>(&self, doc: &'a Model) -> Vec<Entry<'a>> {
         let here = self.here(doc);
         let mut folders: Vec<(FolderId, &Folder)> = Vec::new();
-        if self.filter == MediaFilter::All {
+        if self.filter == MediaFilter::All && self.query.is_empty() {
             folders.extend(
                 doc.folders
                     .iter()
@@ -615,10 +629,11 @@ impl MediaBin {
         let mut visible: Vec<Card<'a>> = cards(doc)
             .filter(|item| Self::shows(self.filter, item))
             .filter(|item| match self.filter {
-                MediaFilter::All => item.folder == here,
+                MediaFilter::All if self.query.is_empty() => item.folder == here,
                 MediaFilter::Speech | MediaFilter::Processed => true,
                 _ => is_within(item.folder, here, &below),
             })
+            .filter(|item| self.query.is_empty() || item.name.to_lowercase().contains(&self.query))
             .collect();
         match self.sort {
             // Added: the import order, as the document keeps it.
@@ -649,6 +664,11 @@ impl MediaBin {
     pub fn rows(&self, studio: &Studio) -> Vec<MediaItemData> {
         let doc = studio.committed();
         let visible = self.visible(doc);
+        let used: HashSet<MediaId> = doc
+            .items
+            .iter()
+            .filter_map(|(_, item)| doc_view::media_id(item))
+            .collect();
         // What each folder shown has in it: how many files, and a picture
         // of the first that has one.
         let mut inside: HashMap<FolderId, (i32, Option<&slint::Image>)> = HashMap::new();
@@ -723,6 +743,7 @@ impl MediaBin {
                         .into(),
                     thumbnail: self.thumbs.get(&item.id).cloned().unwrap_or_default(),
                     wave,
+                    used: used.contains(&item.media),
                     selected: self.selected.contains(&item.id),
                     ..Default::default()
                 }

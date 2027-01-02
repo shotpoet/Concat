@@ -1798,6 +1798,9 @@ fn build_editor(
         library.on_ask(on_window!(|state| {
             state.ask_library();
         }));
+        library.on_shown(on_window!(|state, shelf: i32| {
+            state.show_library_page(shelf);
+        }));
         library.on_fetch(on_window!(|state, id: SharedString| {
             state.library_fetch(&id);
         }));
@@ -2699,7 +2702,7 @@ fn build_editor(
         state.confirm_accepted();
     }));
     app.on_confirm_dismissed(on_window!(|state| {
-        state.confirm = None;
+        state.confirm_dismissed();
     }));
 
     // ── a newer release ──
@@ -2957,6 +2960,9 @@ fn build_editor(
     }));
     app.on_settings_library_changed(on_window!(|state, on: bool| {
         state.handle(Msg::Settings(SettingsMsg::LibraryChanged(on)));
+    }));
+    app.on_settings_library_cleared(on_window!(|state| {
+        state.handle(Msg::Settings(SettingsMsg::LibraryCleared));
     }));
     app.on_settings_update_check_changed(on_window!(|state, on: bool| {
         state.handle(Msg::Settings(SettingsMsg::UpdateCheckChanged(on)));

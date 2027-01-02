@@ -36,8 +36,8 @@
 
 use std::collections::{BTreeMap, BTreeSet, HashSet};
 use std::path::{Path, PathBuf};
-use std::sync::Mutex;
 use std::sync::atomic::{AtomicUsize, Ordering};
+use std::sync::{Mutex, OnceLock};
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
@@ -69,6 +69,22 @@ const MAX_FONT_BYTES: u64 = 8 * 1024 * 1024;
 
 const CONNECT: Duration = Duration::from_secs(15);
 const READ: Duration = Duration::from_secs(60);
+
+/// 宿主的素材库：地址与根公钥
+static SERVED: OnceLock<(String, String)> = OnceLock::new();
+
+/// 素材改从宿主的素材库获取，首次调用生效。`base` 为素材库地址，
+/// `root` 为验证目录签名的根公钥（base64）
+pub fn serve(base: &str, root: &str) {
+    let _ = SERVED.set((base.to_owned(), root.to_owned()));
+}
+
+/// 素材库所在的站点
+pub fn hub() -> Hub {
+    SERVED
+        .get()
+        .map_or_else(Hub::new, |(base, _)| Hub::at(base))
+}
 
 /// Where the packs' effect packages are kept, a folder each: the second
 /// folder `Catalogue::install` reads.
@@ -151,6 +167,15 @@ struct PackedFont {
     bytes: u64,
     /// Where it is on the Hub, from its root.
     path: String,
+}
+
+impl PackedFont {
+    /// Whether it is a font file where the library's are.
+    fn fits(&self) -> bool {
+        font_ok(&self.file)
+            && font_path_ok(&self.path)
+            && (1..=MAX_FONT_BYTES).contains(&self.bytes)
+    }
 }
 
 /// A package, as its pack's catalogue has it.
@@ -350,23 +375,38 @@ pub fn recalled(dirs: &AppDirs) -> Vec<Recall> {
 /// Brings the catalogues level with the index `hub` hands out. An error is
 /// the index not arriving, not standing, or being older than one already
 /// taken; a pack that will not arrive, or will not read, is logged and
-/// waits for the next sync with the version kept still in place.
-pub fn sync(hub: &Hub, dirs: &AppDirs) -> Result<Synced, String> {
+/// waits for the next sync with the version kept still in place. 界面语言为
+/// `language`，只取该语言的包
+pub fn sync(hub: &Hub, dirs: &AppDirs, language: &str) -> Result<Synced, String> {
     let address = format!("{}/api/app/v1/library/effects", hub.base());
     let envelope = fetch(&address, MAX_LIST_BYTES)?;
     let plain = hub.base().starts_with("http://");
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .map_or(0, |since| since.as_secs());
-    bring_level(&dirs.packs(), &envelope, index::ROOTS, now, &mut |pack| {
-        let address = &pack.manifest;
-        if !(address.starts_with("https://") || plain && address.starts_with("http://")) {
-            return Err(format!(
-                "{address} is not an address a pack is fetched from"
-            ));
-        }
-        fetch(address, MAX_PACK_BYTES.min(pack.bytes))
-    })
+    let served = SERVED.get().map(|(_, root)| [root.as_str()]);
+    let roots: &[&str] = served.as_ref().map_or(index::ROOTS, |root| root);
+    bring_level(
+        &dirs.packs(),
+        &envelope,
+        roots,
+        language,
+        now,
+        &mut |pack| {
+            // 以斜杠开头的地址从素材库的根目录算起
+            let address = if pack.manifest.starts_with('/') {
+                &format!("{}{}", hub.base(), pack.manifest)
+            } else {
+                &pack.manifest
+            };
+            if !(address.starts_with("https://") || plain && address.starts_with("http://")) {
+                return Err(format!(
+                    "{address} is not an address a pack is fetched from"
+                ));
+            }
+            fetch(address, MAX_PACK_BYTES.min(pack.bytes))
+        },
+    )
 }
 
 /// [`sync`], from the envelope on: what it is once the index has arrived.
@@ -374,6 +414,7 @@ fn bring_level(
     root: &Path,
     envelope: &[u8],
     roots: &[&str],
+    language: &str,
     now: u64,
     fetch: &mut dyn FnMut(&Listed) -> Result<Vec<u8>, String>,
 ) -> Result<Synced, String> {
@@ -411,8 +452,7 @@ fn bring_level(
         Vec::new()
     } else {
         found
-            .packs
-            .iter()
+            .packs_in(language)
             .filter_map(|pack| {
                 let offered = pack.offered(bucket)?;
                 Some(Listed {
@@ -545,11 +585,7 @@ pub fn read(bytes: &[u8]) -> Result<Vec<Item>, String> {
         .fonts
         .iter()
         .take(MAX_FONTS)
-        .filter(|font| {
-            font_ok(&font.file)
-                && font_path_ok(&font.path)
-                && (1..=MAX_FONT_BYTES).contains(&font.bytes)
-        })
+        .filter(|font| font.fits())
         .map(|font| (font.file.as_str(), font))
         .collect();
     let mut things = Vec::new();
@@ -646,6 +682,48 @@ pub fn bytes<'a>(dirs: &AppDirs, items: impl Iterator<Item = &'a Item>) -> u64 {
         })
         .sum()
 }
+
+/// 已下载的素材、字体与预览图占用的字节数
+pub fn size(dirs: &AppDirs) -> u64 {
+    fn within(folder: &Path) -> u64 {
+        std::fs::read_dir(folder)
+            .into_iter()
+            .flatten()
+            .flatten()
+            .filter_map(|entry| Some((entry.path(), entry.metadata().ok()?)))
+            .map(|(path, meta)| {
+                if meta.is_dir() {
+                    within(&path)
+                } else {
+                    meta.len()
+                }
+            })
+            .sum()
+    }
+    TAKEN
+        .iter()
+        .map(|name| within(&dirs.packs().join(name)))
+        .sum()
+}
+
+/// 删除已下载的素材、字体与预览图，目录保留
+pub fn clear(dirs: &AppDirs) -> std::io::Result<()> {
+    let root = dirs.packs();
+    let _keep = keeping();
+    let mut kept = Kept::read(&root);
+    kept.items.clear();
+    kept.write(&root);
+    for name in TAKEN {
+        match std::fs::remove_dir_all(root.join(name)) {
+            Err(error) if error.kind() != std::io::ErrorKind::NotFound => return Err(error),
+            _ => {}
+        }
+    }
+    Ok(())
+}
+
+/// 下载得到的文件所在的文件夹
+const TAKEN: [&str; 4] = ["effects", "texts", "fonts", "cards"];
 
 fn pictures(root: &Path) -> PathBuf {
     root.join("cards")
@@ -748,14 +826,25 @@ fn each<T: Sync>(
     });
 }
 
+/// 素材没有下载成功的原因
+#[derive(Clone, Copy, Debug, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Missed {
+    /// 素材库没有响应
+    Unreachable,
+    /// 收到的文件与目录登记的不一致，或内容无法读取
+    Damaged,
+    /// 文件没有写入磁盘
+    Unkept,
+}
+
 /// Fetches `items` and keeps them, calling `came` with the id of each as it
-/// lands, from whichever thread it landed on. Returns how many did not
-/// come; why is in the log, and each can be asked for again.
+/// lands, and why one did not, from whichever thread it landed on. Returns
+/// how many did not come; each can be asked for again.
 pub fn fetch_items(
     hub: &Hub,
     dirs: &AppDirs,
     items: &[Item],
-    came: &(dyn Fn(&str) + Sync),
+    came: &(dyn Fn(&str, Result<(), Missed>) + Sync),
 ) -> usize {
     take(
         &dirs.packs(),
@@ -771,9 +860,16 @@ fn take(
     items: &[Item],
     document: &(dyn Fn(&Item) -> Result<Vec<u8>, String> + Sync),
     font: &(dyn Fn(&PackedFont) -> Result<Vec<u8>, String> + Sync),
-    came: &(dyn Fn(&str) + Sync),
+    came: &(dyn Fn(&str, Result<(), Missed>) + Sync),
 ) -> usize {
     let kept = AtomicUsize::new(0);
+    let missed = Mutex::new(BTreeMap::new());
+    let note = |id: &str, why: Missed| {
+        missed
+            .lock()
+            .unwrap_or_else(|held| held.into_inner())
+            .insert(id.to_owned(), why);
+    };
     // A font several of them are set in is fetched by the first; the others
     // wait for it.
     let fonts: BTreeMap<&str, Mutex<()>> = items
@@ -795,11 +891,19 @@ fn take(
                     .lock()
                     .unwrap_or_else(|held| held.into_inner());
                 if !font_is_here(root, wanted) {
-                    keep_font(root, wanted, &font(wanted)?)?;
+                    note(&item.id, Missed::Unreachable);
+                    let bytes = font(wanted)?;
+                    note(&item.id, Missed::Damaged);
+                    checked(wanted, &bytes)?;
+                    note(&item.id, Missed::Unkept);
+                    keep_font(root, wanted, &bytes)?;
                 }
             }
-            let bytes = item.item.held(document(item)?)?;
-            let (kind, files) = read_document(&item.id, &bytes)?;
+            note(&item.id, Missed::Unreachable);
+            let bytes = document(item)?;
+            note(&item.id, Missed::Damaged);
+            let (kind, files) = read_document(&item.id, &item.item.held(bytes)?)?;
+            note(&item.id, Missed::Unkept);
             let _keep = keeping();
             write_package(&kind.folder(root), &root.join("staging"), &item.id, &files)?;
             let mut kept = Kept::read(root);
@@ -810,22 +914,34 @@ fn take(
         &|item, done| match done {
             Ok(()) => {
                 kept.fetch_add(1, Ordering::Relaxed);
-                came(&item.id);
+                came(&item.id, Ok(()));
             }
-            Err(why) => log::warn!("library: {} did not come: {why}", item.id),
+            Err(why) => {
+                log::warn!("library: {} did not come: {why}", item.id);
+                let missed = missed.lock().unwrap_or_else(|held| held.into_inner());
+                let why = missed.get(&item.id).copied();
+                drop(missed);
+                came(&item.id, Err(why.unwrap_or(Missed::Unreachable)));
+            }
         },
     );
     items.len() - kept.into_inner()
 }
 
-/// Keeps `bytes` as `font`, when they are the file its pack names.
-fn keep_font(root: &Path, font: &PackedFont, bytes: &[u8]) -> Result<(), String> {
-    if !hex_digest(bytes).eq_ignore_ascii_case(&font.sha256) {
-        return Err(format!(
+/// Whether `bytes` are the file the pack of `font` names.
+fn checked(font: &PackedFont, bytes: &[u8]) -> Result<(), String> {
+    if hex_digest(bytes).eq_ignore_ascii_case(&font.sha256) {
+        Ok(())
+    } else {
+        Err(format!(
             "its font {} is not the file its pack names",
             font.file
-        ));
+        ))
     }
+}
+
+/// Keeps `bytes`, [`checked`], as `font`.
+fn keep_font(root: &Path, font: &PackedFont, bytes: &[u8]) -> Result<(), String> {
     // One at a time: two things set in it may be fetched side by side.
     let _keep = keeping();
     if font_is_here(root, font) {
@@ -842,14 +958,15 @@ fn keep_font(root: &Path, font: &PackedFont, bytes: &[u8]) -> Result<(), String>
 
 /// Fetches those of the library's fonts that `paths` name, by their file's
 /// name alone, and that are not here: what a project made on another
-/// computer is set in. Returns how many came.
-pub fn fetch_fonts(hub: &Hub, dirs: &AppDirs, items: &[Item], paths: &[String]) -> usize {
+/// computer is set in, in whichever language. Returns how many came.
+pub fn fetch_fonts(hub: &Hub, dirs: &AppDirs, paths: &[String]) -> usize {
     let root = dirs.packs();
     let came = AtomicUsize::new(0);
     each(
-        &fonts_named(&root, items, paths),
+        &fonts_named(&root, &fonts_listed(&root), paths),
         &|font| {
             let bytes = fetch(&format!("{}{}", hub.base(), font.path), font.bytes)?;
+            checked(font, &bytes)?;
             keep_font(&root, font, &bytes)
         },
         &|font, done| match done {
@@ -862,16 +979,29 @@ pub fn fetch_fonts(hub: &Hub, dirs: &AppDirs, items: &[Item], paths: &[String]) 
     came.into_inner()
 }
 
-/// The fonts of `items` that `paths` name and that are not here, once each.
-fn fonts_named<'a>(root: &Path, items: &'a [Item], paths: &[String]) -> Vec<&'a PackedFont> {
+/// The fonts the kept catalogues list.
+fn fonts_listed(root: &Path) -> Vec<PackedFont> {
+    Kept::read(root)
+        .listed
+        .iter()
+        .filter(|slug| slug_ok(slug))
+        .filter_map(|slug| std::fs::read(place(root, slug)).ok())
+        .filter_map(|bytes| serde_json::from_slice::<Pack>(&bytes).ok())
+        .flat_map(|pack| pack.fonts.into_iter().take(MAX_FONTS))
+        .filter(PackedFont::fits)
+        .collect()
+}
+
+/// Those of `fonts` that `paths` name and that are not here, once each.
+fn fonts_named<'a>(root: &Path, fonts: &'a [PackedFont], paths: &[String]) -> Vec<&'a PackedFont> {
     let names: HashSet<&str> = paths
         .iter()
         .filter_map(|path| path.rsplit(['/', '\\']).next())
         .collect();
     let mut seen = HashSet::new();
-    items
+    fonts
         .iter()
-        .filter_map(|item| item.font_wanted(root))
+        .filter(|font| !font_is_here(root, font))
         .filter(|font| names.contains(font.file.as_str()) && seen.insert(font.file.as_str()))
         .collect()
 }
@@ -1316,7 +1446,7 @@ mod tests {
             &items,
             &|item| Ok(package(&item.id).into_bytes()),
             &no_font,
-            &|_| {},
+            &|_, _| {},
         )
     }
 
@@ -1384,6 +1514,7 @@ mod tests {
         let root = shelved(&pack(&names));
         let items = listed_in(root.path());
         let landed = Mutex::new(Vec::new());
+        let reasons = Mutex::new(Vec::new());
         let missed = take(
             root.path(),
             &items,
@@ -1393,9 +1524,21 @@ mod tests {
                 id => Ok(package(id).into_bytes()),
             },
             &no_font,
-            &|id| landed.lock().expect("held").push(id.to_owned()),
+            &|id, done| match done {
+                Ok(()) => landed.lock().expect("held").push(id.to_owned()),
+                Err(why) => reasons.lock().expect("held").push((id.to_owned(), why)),
+            },
         );
         assert_eq!((missed, landed.into_inner().expect("held").len()), (2, 28));
+        let mut reasons = reasons.into_inner().expect("held");
+        reasons.sort();
+        assert_eq!(
+            reasons,
+            [
+                ("concat.pack-3".to_owned(), Missed::Unreachable),
+                ("concat.pack-4".to_owned(), Missed::Damaged),
+            ]
+        );
         assert!(there(root.path(), "concat.pack-29"));
         assert!(!there(root.path(), "concat.pack-3") && !there(root.path(), "concat.pack-4"));
         assert_eq!(Kept::read(root.path()).items.len(), 28, "each noted down");
@@ -1410,7 +1553,7 @@ mod tests {
                 Err("no answer".to_owned())
             },
             &no_font,
-            &|_| {},
+            &|_, _| {},
         );
         assert_eq!(missed, 30);
         assert!(
@@ -1448,8 +1591,10 @@ mod tests {
         };
 
         let first = index_of(4, "1", &one);
-        let synced = bring_level(root.path(), &first, &roots, 10, &mut |_| Ok(one.clone()))
-            .expect("it stands");
+        let synced = bring_level(root.path(), &first, &roots, "en", 10, &mut |_| {
+            Ok(one.clone())
+        })
+        .expect("it stands");
         assert_eq!((synced.listed, synced.taken, synced.changed), (1, 1, true));
         assert_eq!(ids(&listed_in(root.path())), ["concat.pack-one"]);
         let kept = Kept::read(root.path());
@@ -1460,7 +1605,7 @@ mod tests {
                 .any(|recall| recall.names("concat.gone", 1))
         );
         assert!(kept.bucket.is_some_and(|bucket| bucket < 100));
-        let again = bring_level(root.path(), &first, &roots, 10, &mut |_| {
+        let again = bring_level(root.path(), &first, &roots, "en", 10, &mut |_| {
             panic!("the catalogue is here")
         })
         .expect("it stands");
@@ -1468,16 +1613,20 @@ mod tests {
 
         // A document that is not the one the index names is not taken.
         let second = index_of(5, "2", &two);
-        let wrong = bring_level(root.path(), &second, &roots, 10, &mut |_| Ok(one.clone()))
-            .expect("the index stands");
+        let wrong = bring_level(root.path(), &second, &roots, "en", 10, &mut |_| {
+            Ok(one.clone())
+        })
+        .expect("the index stands");
         assert_eq!(wrong.taken, 0);
         assert_eq!(ids(&listed_in(root.path())), ["concat.pack-one"]);
-        let right = bring_level(root.path(), &second, &roots, 10, &mut |_| Ok(two.clone()))
-            .expect("the index stands");
+        let right = bring_level(root.path(), &second, &roots, "en", 10, &mut |_| {
+            Ok(two.clone())
+        })
+        .expect("the index stands");
         assert_eq!((right.taken, listed_in(root.path()).len()), (1, 2));
 
         // The earlier index, handed out again.
-        let old = bring_level(root.path(), &first, &roots, 10, &mut |_| {
+        let old = bring_level(root.path(), &first, &roots, "en", 10, &mut |_| {
             panic!("nothing asked")
         });
         assert!(old.is_err_and(|why| why.contains("taken before")));
@@ -1485,7 +1634,7 @@ mod tests {
         // Keys by anyone else.
         let forged = envelope(&key(7), &working, 9, &indexed(9, serde_json::json!([])));
         assert!(
-            bring_level(root.path(), &forged, &roots, 10, &mut |_| panic!(
+            bring_level(root.path(), &forged, &roots, "en", 10, &mut |_| panic!(
                 "nothing asked"
             ))
             .is_err()
@@ -1501,7 +1650,7 @@ mod tests {
         late["expires"] = 5.into();
         late["recalled"] = serde_json::json!([{ "id": "concat.pack-one" }]);
         let late = envelope(&master, &working, 1, &late);
-        let ran_out = bring_level(root.path(), &late, &roots, 10, &mut |_| {
+        let ran_out = bring_level(root.path(), &late, &roots, "en", 10, &mut |_| {
             panic!("nothing asked")
         })
         .expect("the index stands");
@@ -1559,7 +1708,7 @@ mod tests {
                 ..Kept::default()
             };
             kept.write(root);
-            bring_level(root, &staged, &roots, 10, &mut catalogue).expect("it stands");
+            bring_level(root, &staged, &roots, "en", 10, &mut catalogue).expect("it stands");
             let items = listed_in(root);
             let missed = take(
                 root,
@@ -1572,10 +1721,10 @@ mod tests {
                     })
                 },
                 &no_font,
-                &|_| {},
+                &|_, _| {},
             );
             assert_eq!(missed, 0, "bucket {bucket} is given its own");
-            bring_level(root, &withdrawn, &roots, 10, &mut catalogue).expect("it stands");
+            bring_level(root, &withdrawn, &roots, "en", 10, &mut catalogue).expect("it stands");
             let back = behind_in(root, &listed_in(root), &|_| None);
             assert_eq!(back.len(), usize::from(early), "bucket {bucket}");
         }
@@ -1690,7 +1839,7 @@ mod tests {
         let root = shelved(&pack(&["concat.x"]));
         let items = listed_in(root.path());
         let other = |_: &Item| Ok(package("concat.y").into_bytes());
-        assert_eq!(take(root.path(), &items, &other, &no_font, &|_| {}), 1);
+        assert_eq!(take(root.path(), &items, &other, &no_font, &|_, _| {}), 1);
         assert!(!there(root.path(), "concat.x") && !there(root.path(), "concat.y"));
     }
 
@@ -1814,8 +1963,8 @@ mod tests {
             "/else/fonts/One-Regular.ttf".to_owned(),
             "/else/fonts/Own.ttf".to_owned(),
         ];
-        assert_eq!(fonts_named(&root, &items, &named).len(), 1);
-        assert!(fonts_named(&root, &items, &named[2..]).is_empty());
+        assert_eq!(fonts_named(&root, &fonts_listed(&root), &named).len(), 1);
+        assert!(fonts_named(&root, &fonts_listed(&root), &named[2..]).is_empty());
         let document = |item: &Item| {
             Ok(document_of(&item.id, &[("preset.toml", &preset(&item.id))]).into_bytes())
         };
@@ -1831,7 +1980,7 @@ mod tests {
             &items[..1],
             &document,
             &|_| Ok(b"b font".to_vec()),
-            &|_| {},
+            &|_, _| {},
         );
         assert_eq!((wrong, offered()), (1, 0), "another file is refused");
         assert!(!fonts(&dirs).join("One-Regular.ttf").exists());
@@ -1847,10 +1996,13 @@ mod tests {
                 asked.fetch_add(1, Ordering::Relaxed);
                 Ok(b"a font".to_vec())
             },
-            &|_| {},
+            &|_, _| {},
         );
         assert_eq!((missed, asked.into_inner(), offered()), (0, 1, 6));
-        assert!(fonts_named(&root, &items, &named).is_empty(), "it is here");
+        assert!(
+            fonts_named(&root, &fonts_listed(&root), &named).is_empty(),
+            "it is here"
+        );
         assert_eq!(here(&dirs, &items).len(), 6);
         assert_eq!(
             bytes(&dirs, items.iter()),

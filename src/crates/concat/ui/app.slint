@@ -457,6 +457,7 @@ export component App inherits Window {
     callback settings-click-moves-playhead-changed(on: bool);
     callback settings-playhead-step-changed(index: int);
     callback settings-library-changed(on: bool);
+    callback settings-library-cleared();
     callback settings-update-check-changed(on: bool);
     callback settings-remember-layout-changed(on: bool);
     callback settings-gpu-changed(on: bool);
@@ -1113,6 +1114,7 @@ export component App inherits Window {
         click-moves-playhead-changed(on) => { root.settings-click-moves-playhead-changed(on); }
         playhead-step-changed(index) => { root.settings-playhead-step-changed(index); }
         library-changed(on) => { root.settings-library-changed(on); }
+        library-cleared => { root.settings-library-cleared(); }
         update-check-changed(on) => { root.settings-update-check-changed(on); }
         remember-layout-changed(on) => { root.settings-remember-layout-changed(on); }
         gpu-changed(on) => { root.settings-gpu-changed(on); }

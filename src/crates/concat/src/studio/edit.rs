@@ -153,6 +153,11 @@ impl Studio {
                     crate::panes::export::ExportMsg::Overwrite,
                 ));
             }
+            Some(Confirm::ExportIncomplete { .. }) => {
+                self.handle(crate::panes::Msg::Export(
+                    crate::panes::export::ExportMsg::Incomplete,
+                ));
+            }
             Some(Confirm::ReplaceSubtitles { path }) => {
                 self.handle(crate::panes::Msg::Captions(
                     crate::panes::captions::CaptionsMsg::ExportTo {
@@ -192,6 +197,13 @@ impl Studio {
         }
     }
 
+    /// 确认框被关闭，或选了取消一侧的按钮
+    pub fn confirm_dismissed(&mut self) {
+        if let Some(Confirm::ExportIncomplete { .. }) = self.confirm.take() {
+            self.fetch_project_assets();
+        }
+    }
+
     /// The confirmation sheet, as Slint shows it.
     pub(super) fn confirm_data(&self) -> crate::ui::ConfirmData {
         let Some(confirm) = &self.confirm else {
@@ -213,6 +225,15 @@ impl Studio {
                     ..Default::default()
                 }
             }
+            Confirm::ExportIncomplete { names } => crate::ui::ConfirmData {
+                open: true,
+                title: t("host.exportIncompleteTitle").into(),
+                message: tf("host.exportIncompleteMessage", &[names]).into(),
+                action: t("host.exportAnyway").into(),
+                cancel: t("host.downloadAgain").into(),
+                calm: true,
+                glyph: crate::ui::Glyph::Alert,
+            },
             // Subtitles are an export too, and replaced the same way.
             Confirm::ReplaceExport { path } | Confirm::ReplaceSubtitles { path } => {
                 crate::ui::ConfirmData {

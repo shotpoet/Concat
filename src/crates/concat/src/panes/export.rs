@@ -66,6 +66,8 @@ pub enum ExportMsg {
     Start,
     /// Start over a file already there: the confirmation sheet's answer.
     Overwrite,
+    /// 缺少素材时按替代效果导出，来自确认框
+    Incomplete,
     Cancel,
     /// The render's worker reporting where it is.
     Progress {
@@ -216,7 +218,15 @@ impl ExportPane {
                     studio.notify(&i18n::tf("export.couldNotShowFile", &[&error]), true);
                 }
             }
-            ExportMsg::Start => self.start(studio),
+            ExportMsg::Start => {
+                let names = studio.absent().names().join(&t("host.listComma"));
+                if names.is_empty() {
+                    self.start(studio);
+                } else {
+                    studio.confirm = Some(crate::studio::Confirm::ExportIncomplete { names });
+                }
+            }
+            ExportMsg::Incomplete => self.start(studio),
             ExportMsg::Overwrite => self.begin(studio, true),
             ExportMsg::Cancel => {
                 studio.host.exporter.cancel();

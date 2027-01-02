@@ -21,6 +21,7 @@ pub use super::host::{PROJECT_METADATA, TemplateMetadata};
 pub use super::ui::{HostBar, HostColors};
 pub use super::words::{Words, install as set_words};
 use super::{App, Host, MediaMsg, Msg, SafeStart, Shell, Theme, build_editor, i18n, sweep_readers};
+pub use concat_host::packs::serve as set_library;
 pub use slint::Color;
 
 /// 顶栏操作交给宿主窗口处理
@@ -144,6 +145,7 @@ impl Editor {
             self.app.global::<Theme>().set_dark(dark);
             studio.open_project_at(path)?;
             studio.media_jump = studio.media_jump.wrapping_add(1);
+            studio.sync_library();
         }
         REQUEST.set(None);
         self.publish();

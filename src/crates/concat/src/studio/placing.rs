@@ -338,7 +338,22 @@ impl Studio {
             None
         };
         if let Some(id) = created {
+            if plan.kind == ClipKind::Text {
+                self.seek_entered(&id);
+            }
             self.selection = vec![id];
+        }
+    }
+
+    /// 播放头移到片段 `id` 入场结束的位置，没有入场动画时不移动
+    fn seek_entered(&mut self, id: &str) {
+        let entered = self.clip(id).and_then(|clip| {
+            let enter = clip.picture.motion.enter.as_ref()?;
+            let len = enter.len.min(clip.len);
+            Some(doc_view::start_s(clip) + doc_view::len_secs(len))
+        });
+        if let Some(seconds) = entered {
+            self.seek(seconds as f32);
         }
     }
 

@@ -110,6 +110,9 @@ pub struct Index {
 pub struct Pack {
     /// The pack's name for good.
     pub slug: String,
+    /// 包内名称与示例文字所用的界面语言，留空时适用于各种语言
+    #[serde(default)]
+    pub language: String,
     /// The versions on offer, newest first.
     #[serde(default)]
     pub versions: Vec<Offered>,
@@ -227,6 +230,18 @@ impl Pack {
         self.versions
             .iter()
             .find(|version| version.share > bucket && version.needs.met())
+    }
+}
+
+impl Index {
+    /// 界面语言为 `language` 时取用的包，没有该语言时取英文的
+    pub fn packs_in<'a>(&'a self, language: &'a str) -> impl Iterator<Item = &'a Pack> {
+        let held = self.packs.iter().any(|pack| pack.language == language);
+        let language = if held { language } else { "en" };
+
+        self.packs
+            .iter()
+            .filter(move |pack| pack.language.is_empty() || pack.language == language)
     }
 }
 
@@ -386,6 +401,25 @@ pub(super) mod tests {
         }))
         .expect("a pack");
         assert!(none.offered(0).is_none());
+    }
+
+    /// 每种语言取各自的包，没有该语言时取英文的，不分语言的始终取用
+    #[test]
+    fn packs_follow_the_language() {
+        let pack = |slug: &str, language: &str| serde_json::json!({ "slug": slug, "language": language, "versions": [] });
+        let index: Index = serde_json::from_value(index(
+            1,
+            serde_json::json!([pack("zh", "zh-Hans"), pack("en", "en"), { "slug": "all", "versions": [] }]),
+        ))
+        .expect("an index");
+        let taken = |language: &str| -> Vec<String> {
+            index
+                .packs_in(language)
+                .map(|pack| pack.slug.clone())
+                .collect()
+        };
+        assert_eq!(taken("zh-Hans"), ["zh", "all"]);
+        assert_eq!(taken("fr"), ["en", "all"]);
     }
 
     /// The root compiled in is a key.

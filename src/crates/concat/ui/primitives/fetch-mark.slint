@@ -7,8 +7,9 @@ import { Glyph, Icon } from "../icons.slint";
 import { Tip } from "tooltip.slint";
 
 /// Whether what a card stands for is on this computer, is not, or is on its
-/// way.
-export enum CardState { here, away, coming }
+/// way. `offline` 为素材库没有响应时的未下载状态，其后三项为下载失败，
+/// 依次是没有响应、文件与目录登记的不一致、没有写入磁盘
+export enum CardState { here, away, coming, offline, unreachable, damaged, unkept }
 
 // The mark in the corner of a card whose thing is not on this computer: a
 // press fetches it, and it is gone once the thing is here. It turns while
@@ -17,7 +18,14 @@ export enum CardState { here, away, coming }
 // and takes only the presses on its own corner.
 export component FetchMark inherits Rectangle {
     in property <CardState> state;
+    /// 指针在卡片上，没有网络与下载失败时显示提示
+    in property <bool> over;
     callback fetch();
+
+    property <bool> failed: root.state == CardState.unreachable
+        || root.state == CardState.damaged || root.state == CardState.unkept;
+    property <bool> ready: root.failed || root.state == CardState.away
+        || root.state == CardState.offline;
 
     // A small card, as in the inspector, has a smaller mark, so that it
     // leaves what the card shows to be seen.
@@ -30,12 +38,12 @@ export component FetchMark inherits Rectangle {
         x: parent.width - self.width - root.inset;
         y: parent.height - self.height - root.inset;
         border-radius: Theme.r-xs;
-        background: touch.has-hover && root.state == CardState.away ? Theme.accent : Theme.scrim;
+        background: touch.has-hover && root.ready ? Theme.accent : Theme.scrim;
 
-        if root.state == CardState.away: Icon {
+        if root.ready: Icon {
             x: (parent.width - self.width) / 2;
             y: (parent.height - self.height) / 2;
-            glyph: Glyph.import;
+            glyph: root.failed ? Glyph.reset : Glyph.import;
             size: root.small ? 10px : 12px;
             tint: touch.has-hover ? Theme.on-accent : Theme.on-scrim;
         }
@@ -64,14 +72,22 @@ export component FetchMark inherits Rectangle {
         }
 
         touch := TouchArea {
-            mouse-cursor: root.state == CardState.away ? pointer : default;
+            mouse-cursor: root.ready ? pointer : default;
             clicked => {
-                if (root.state == CardState.away) { root.fetch(); }
+                if (root.ready) { root.fetch(); }
             }
         }
         Tip {
-            text: I18n.t("settings.download");
-            active: touch.has-hover && root.state == CardState.away;
+            text: root.state == CardState.offline ? I18n.t("host.libraryOffline")
+                : root.state == CardState.unreachable
+                ? I18n.t1("host.libraryFailed", I18n.t("host.libraryUnreachable"))
+                : root.state == CardState.damaged
+                ? I18n.t1("host.libraryFailed", I18n.t("host.libraryDamaged"))
+                : root.state == CardState.unkept
+                ? I18n.t1("host.libraryFailed", I18n.t("host.libraryUnkept"))
+                : I18n.t("settings.download");
+            active: root.ready
+                && (touch.has-hover || (root.over && root.state != CardState.away));
         }
     }
 }

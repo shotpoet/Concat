@@ -8,6 +8,7 @@ import { Fmt, Payload } from "../util.slint";
 import { Glyph, Icon } from "../icons.slint";
 import { ClipData, ClipKind, DropData, TimelineTool, TrackData } from "model.slint";
 import { ContextMenu, MenuItemData } from "../primitives/context-menu.slint";
+import { Tip } from "../primitives/tooltip.slint";
 
 // The lanes: the ruler, the banded track stack, the clips on it, the playhead
 // and the two band gestures.
@@ -231,7 +232,7 @@ component Clip inherits Rectangle {
     property <length> header-h: root.all-strip ? root.height : Theme.host.active ? 22px : 17px;
     /// An all-strip clip wears its kind's mark before its name, the way a
     /// look or a title is told from a sound on the lanes at a glance.
-    property <bool> marked: root.all-strip;
+    property <bool> marked: root.all-strip || root.item.missing != "";
     property <length> text-x: Theme.host.active ? (root.marked ? 30px : 8px) : root.marked ? 22px : 7px;
     /// 嵌入模式下选中的片段整块用强调色
     property <bool> lit: Theme.host.active && root.item.selected;
@@ -543,12 +544,19 @@ component Clip inherits Rectangle {
         clip: true;
         background: root.lit ? Theme.accent : root.mark;
 
-        if root.marked && root.width > 20px: Icon {
-            x: Theme.host.active ? 8px : 6px;
+        if root.marked && root.width > (Theme.host.active ? 14px : 20px): Icon {
+            x: Theme.host.active ? Math.min(8px, (root.width - self.size) / 2) : 6px;
             y: (parent.height - self.height) / 2;
-            glyph: root.badge;
-            size: Theme.host.active ? 16px : 11px;
-            tint: root.ink;
+            glyph: root.item.missing != "" ? Glyph.alert : root.badge;
+            size: Theme.host.active ? Math.min(16px, root.width - 4px) : 11px;
+            weight: root.item.missing != "" ? 3.2 : 2;
+            tint: root.item.missing != "" && !root.lit ? Theme.warn : root.ink;
+
+            Tip {
+                text: I18n.t1("host.missing", root.item.missing);
+                active: root.item.missing != "" && touch.has-hover && !touch.pressed
+                    && touch.mouse-x < root.text-x && touch.mouse-y < root.header-h;
+            }
         }
 
         if root.width > 30px: Text {
@@ -557,7 +565,7 @@ component Clip inherits Rectangle {
             width: parent.width - root.text-x - 7px
                 - (root.item.fx && root.width > 60px ? root.chip-w + 6px : 0px);
             height: parent.height;
-            text: Theme.host.active && root.width > 120px && !root.marked
+            text: Theme.host.active && root.width > 120px && !root.all-strip
                 ? "\{root.item.name}   \{Fmt.minutes(root.item.duration)}" : root.item.name;
             color: root.ink;
             font-size: Theme.fs-sm;

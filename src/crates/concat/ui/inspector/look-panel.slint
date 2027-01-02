@@ -230,6 +230,8 @@ component Swatch inherits Rectangle {
 component StyleCard inherits Rectangle {
     in property <TextCardData> card;
 
+    opacity: root.card.state == CardState.offline ? 0.5 : 1.0;
+
     border-radius: Theme.r-sm;
     background: Theme.sample-ground;
     clip: true;

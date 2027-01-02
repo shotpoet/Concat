@@ -458,6 +458,7 @@ impl Studio {
         // Only the clips near the view: what the lanes show plus a screen
         // either side; see `TimelinePane::published_span`.
         let span = self.lanes.published_span();
+        let absent = self.absent();
         let picked = self
             .selected_transition()
             .is_some()
@@ -485,6 +486,7 @@ impl Studio {
                     ClipData {
                         id: id.as_str().into(),
                         name: clip.name.as_str().into(),
+                        missing: absent.of(clip).into(),
                         kind: kind_of(doc, clip),
                         row: self.row_of_lane(clip.lane),
                         start: doc_view::start_s(clip) as f32,

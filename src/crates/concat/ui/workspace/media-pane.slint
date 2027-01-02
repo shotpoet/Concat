@@ -1229,7 +1229,7 @@ component CatalogueCard inherits Rectangle {
     property <float> shimmer: card.has-hover ? 1.0 : 0.0;
     animate shimmer { duration: 1.5s; easing: ease-in-out; iteration-count: -1; }
 
-    opacity: drag.dragging ? 0.45 : 1.0;
+    opacity: drag.dragging ? 0.45 : root.item.state == CardState.offline ? 0.5 : 1.0;
 
     drag := DragArea {
         data: Payload.of(root.payload);
@@ -1381,6 +1381,7 @@ component CatalogueCard inherits Rectangle {
 
                 FetchMark {
                     state: root.item.state;
+                    over: card.has-hover;
                     fetch => { Library.fetch(root.item.id); }
                 }
             }
@@ -1421,7 +1422,7 @@ component TextCard inherits Rectangle {
 
     callback applied();
 
-    opacity: drag.dragging ? 0.45 : 1.0;
+    opacity: drag.dragging ? 0.45 : root.look.state == CardState.offline ? 0.5 : 1.0;
     accessible-role: button;
     accessible-label: root.look.name;
     accessible-action-default => { root.applied(); }
@@ -1471,6 +1472,7 @@ component TextCard inherits Rectangle {
             }
             FetchMark {
                 state: root.look.state;
+                over: touch.has-hover;
                 fetch => { Library.fetch(root.look.id); }
             }
             if root.look.own: Rectangle {
@@ -1507,6 +1509,8 @@ component TextCard inherits Rectangle {
 // same auto-fill arithmetic as MediaGrid. Each entry carries its card,
 // drawn by the package's own shader (concat_host::cards).
 export component ShelfGrid inherits Rectangle {
+    /// 素材页的序号，见 `Library.views`
+    in property <int> shelf;
     in property <[CatalogueEntryData]> entries;
     /// The mark for an entry with no artwork; see CatalogueItemData.
     in property <Glyph> glyph: Glyph.sparkle;
@@ -1535,6 +1539,9 @@ export component ShelfGrid inherits Rectangle {
     property <int> rows: Math.ceil(root.entries.length / root.cols);
 
     height: root.rows > 0 ? root.rows * (root.card-h + root.gap) - root.gap : 0px;
+
+    init => { Library.shown(root.shelf); }
+    changed shelf => { Library.shown(root.shelf); }
 
     for entry[index] in root.entries: CatalogueCard {
         x: Math.mod(index, root.cols) * (root.card-w + root.gap);
@@ -2789,6 +2796,7 @@ export component MediaPane inherits Rectangle {
                         }
                         FetchAll { shelf: 3; }
                         ShelfGrid {
+                            shelf: 3;
                             entries: root.catalogue-transitions;
                             glyph: Glyph.transition;
                             // A card drags onto the timeline as a transition
@@ -2818,6 +2826,7 @@ export component MediaPane inherits Rectangle {
                         }
                         FetchAll { shelf: root.effects-shelf; }
                         ShelfGrid {
+                            shelf: root.effects-shelf;
                             entries: root.audio-shelf ? root.catalogue-audio : root.catalogue-effects;
                             glyph: root.audio-shelf ? Glyph.waveform : Glyph.sparkle;
                             // A sound has no picture: its cards are the compact kind.
@@ -2868,6 +2877,7 @@ export component MediaPane inherits Rectangle {
                         }
                         FetchAll { shelf: 0; }
                         ShelfGrid {
+                            shelf: 0;
                             entries: root.catalogue-filters;
                             payload-kind: "filter";
                             auditions: true;

@@ -107,6 +107,8 @@ export struct StripData {
 export struct ClipData {
     id: string,
     name: string,
+    /// 缺少的素材与字体名称，没有缺少时为空
+    missing: string,
     kind: ClipKind,
     /// index into the track list as the lanes draw it, top lane first
     row: int,

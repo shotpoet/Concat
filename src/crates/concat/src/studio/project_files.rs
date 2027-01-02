@@ -276,7 +276,7 @@ impl Studio {
                 self.sync_audio();
                 self.request_media_art();
                 self.request_preview();
-                self.fetch_project_fonts();
+                self.fetch_project_assets();
                 self.ensure_cutouts();
                 self.ensure_stabilizers();
                 self.ensure_voices();
@@ -286,7 +286,8 @@ impl Studio {
                 // Effects this build no longer has, named once as the project
                 // opens: their links stay in the clips, marked not installed.
                 let retired = retired_effects(self.committed());
-                if !retired.is_empty() {
+                // 嵌入宿主时，缺少的素材在时间线的片段上标出
+                if !retired.is_empty() && !self.embedded {
                     self.notify(&tf("studio.retiredEffects", &[&retired.join(", ")]), false);
                 }
                 // Effects that open as the ones standing in for them: the

@@ -64,6 +64,8 @@ export global Library {
     in property <[ShelfAwayData]> away;
     in property <LibraryAsk> asked: LibraryAsk.heard;
 
+    /// 素材页显示，取它的预览图
+    callback shown(shelf: int);
     /// Asks the library again, or for the first time.
     callback ask();
     /// The mark on a card was pressed: that one thing is fetched.

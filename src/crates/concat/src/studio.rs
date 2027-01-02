@@ -1812,6 +1812,7 @@ fn shelves(
             [&name, &meta.name, &description]
                 .iter()
                 .any(|text| text.to_lowercase().contains(&query))
+                || listed.matches(&meta.id, &query)
         } else if !view.category.is_empty() {
             package.matches_category(&view.category)
         } else if view.group >= 0 {
@@ -3075,6 +3076,8 @@ pub enum Confirm {
     RemoveTrack { lane: LaneId },
     /// Exporting over a file that is already at `path`.
     ReplaceExport { path: String },
+    /// 导出时仍缺少素材，列出名称
+    ExportIncomplete { names: String },
     /// Writing subtitles over a file at `path` that the save dialog never
     /// asked about: `.srt` was added to the name it was given.
     ReplaceSubtitles { path: String },

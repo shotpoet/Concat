@@ -68,6 +68,8 @@ pub enum SettingsMsg {
     /// The library switch: whether new effects, filters and transitions
     /// are fetched at start; see `Preferences::library_sync`.
     LibraryChanged(bool),
+    /// 清除已下载的素材
+    LibraryCleared,
     /// The Version page's switch: whether a launch looks for a newer
     /// release; see `Preferences::update_check`.
     UpdateCheckChanged(bool),
@@ -286,6 +288,8 @@ pub struct SettingsPane {
     /// closes under a listening row, so a key pressed in the editor
     /// afterwards dispatches rather than binding.
     pub capturing: Option<String>,
+    /// 已下载的素材占用的字节数
+    library_bytes: u64,
     pub language: usize,
     /// The switch that keeps the playhead inside the content.
     pub playhead_stops: bool,
@@ -368,6 +372,7 @@ impl SettingsPane {
                 self.refresh(studio);
             }
             SettingsMsg::Open => {
+                self.library_bytes = concat_host::packs::size(&studio.host.dirs);
                 self.drop_server_draft();
                 self.refresh(studio);
                 self.open = true;
@@ -483,6 +488,10 @@ impl SettingsPane {
                 studio.prefs.save(&studio.host.dirs);
                 // On, what the library holds now arrives without a restart.
                 studio.sync_library();
+            }
+            SettingsMsg::LibraryCleared => {
+                studio.clear_library();
+                self.library_bytes = concat_host::packs::size(&studio.host.dirs);
             }
             SettingsMsg::UpdateCheckChanged(on) => {
                 log::info!("settings: Check for updates at start {}", on_off(on));
@@ -1370,6 +1379,11 @@ impl SettingsPane {
             )),
             scale_by_environment: platform::ui_scale_by_environment(),
             library: studio.prefs.syncs_library(),
+            library_size: if self.library_bytes > 0 {
+                crate::format::bytes(self.library_bytes as f32).into()
+            } else {
+                SharedString::default()
+            },
             update_check: studio.prefs.checks_for_updates(),
             remember_layout: studio.prefs.remembers_layout(),
             gpu: !studio.prefs.draws_in_software(),
